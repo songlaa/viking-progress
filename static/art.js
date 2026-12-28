@@ -422,6 +422,29 @@ function drawHouse(c, cx, groundY, parts, t, custom = {}) {
   if (parts.has("well")) drawWell(c, cx + W * 0.25, groundY + 12);
 }
 
+// chicken walking left/right around baseX on the line y; s = size (chicks are small)
+function chicken(c, baseX, y, range, speed, phase, t, s = 1) {
+  const a = t * speed + phase;
+  const x = baseX + Math.sin(a) * range;
+  const dir = Math.cos(a) >= 0 ? 1 : -1;
+  const peck = Math.abs(Math.cos(a)) < 0.25 ? 1 : 0; // pecks while turning
+  const step = Math.sin(t * 12 + phase) * 0.4 * s * (1 - peck);
+  c.save();
+  c.translate(x, y);
+  c.scale(dir * s, s);
+  thick(c, (p) => { p.moveTo(-0.5, -0.8); p.lineTo(-0.5 + step, 0); p.moveTo(0.5, -0.8); p.lineTo(0.5 - step, 0); }, "#f5a623", 0.25);
+  const chick = s < 0.8;
+  const body = chick ? C.yellow : "#fff";
+  if (!chick) shape(c, (p) => { p.moveTo(-1.8, -2.2); p.lineTo(-2.9, -3.6); p.lineTo(-2.2, -1.8); p.closePath(); }, body, { lw: 0.3 });
+  shape(c, ellipse(0, -1.9, 2, 1.4), body, { lw: 0.3 });
+  const hx = peck ? 1.9 : 1.5, hy = peck ? -1.4 : -3.3;
+  if (!chick) shape(c, ellipse(hx - 0.1, hy - 1, 0.45, 0.55), C.red, { lw: 0.2 });
+  shape(c, circle(hx, hy, 0.95), body, { lw: 0.3 });
+  shape(c, (p) => { p.moveTo(hx + 0.8, hy - 0.2); p.lineTo(hx + 1.6, hy + 0.15); p.lineTo(hx + 0.8, hy + 0.45); p.closePath(); }, "#f5a623", { lw: 0.2 });
+  dot(c, hx + 0.3, hy - 0.2, 0.18, C.ol);
+  c.restore();
+}
+
 function drawTent(c, cx, groundY, t) {
   const tent = (p) => { p.moveTo(cx - 8, groundY); p.quadraticCurveTo(cx - 2, groundY - 6, cx, groundY - 9); p.quadraticCurveTo(cx + 2, groundY - 6, cx + 8, groundY); p.closePath(); };
   shape(c, tent, C.sail);
@@ -639,6 +662,16 @@ function drawVillage(c, W, H, parts, boatParts, t, custom = {}) {
     }
   }
   drawHouse(c, cx, groundY, parts, t, custom);
+  // chickens bring life to the village as it grows
+  if (parts.has("door")) chicken(c, cx + 10, groundY + 9, 5, 0.5, 0, t);
+  if (parts.has("barn")) {
+    chicken(c, cx - 20, groundY + 9, 4, 0.7, 1.5, t);
+    chicken(c, cx - 12, groundY + 13, 6, 0.4, 3, t);
+  }
+  if (parts.has("well")) {
+    chicken(c, cx + 20, groundY + 15, 7, 0.45, 2, t);
+    for (let k = 1; k <= 3; k++) chicken(c, cx + 20, groundY + 15.4, 7, 0.45, 2 - k * 0.42, t, 0.55);
+  }
   if (hasJetty) pier(c, jx - 6, jx + 6, jy);
   if (boatParts.has("hull")) drawBoat(c, jx - 16, cy + 3 + Math.sin(t * 1.5) * 0.4, boatParts, t, { mini: true, noFleet: true, custom });
 }

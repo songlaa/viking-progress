@@ -16,6 +16,7 @@ type Check struct {
 	Lab      string `json:"lab"`
 	Part     string `json:"part"`
 	Hint     string `json:"hint"`
+	Optional bool   `json:"optional,omitempty"` // bonus labs, not needed for the main progress
 }
 
 // dockerFacts is what the collector finds in the dind daemon (and the webshell) of a trainee.
@@ -40,29 +41,29 @@ type kubeFacts struct {
 }
 
 var checks = []Check{
-	{"images", "container", "1.1 Images", "hull", "pull an image or run hello-world"},
-	{"envvars", "container", "1.2 Environment variables", "oars", "run a MariaDB container with an environment variable"},
-	{"lifecycle", "container", "1.3 Container lifecycle", "mast", "start the container mariadb-container"},
-	{"volumes", "container", "1.4 Volumes", "sail", "use the volume volume-mariadb"},
-	{"frontend", "container", "1.5 Frontend", "dragon", "run the container frontend"},
-	{"dockerfile", "container", "1.6 Dockerfile", "shields", "build myfirstimage"},
-	{"multistage", "container", "1.7 Multi-stage build", "longship", "build simple-java-hello-world:v0.2"},
-	{"debug", "container", "1.8 Debug containers", "crew", "start the container sleepy"},
-	{"registries", "container", "2.1 Registries", "stripes", "pull nginx:1.30 or tag an image for a registry"},
-	{"trust", "container", "2.2 Image signing", "raven", "pull alpine:edge"},
-	{"scanning", "container", "2.3 Secure images", "lookout", "scan an image with trivy"},
-	{"orchestration", "container", "2.4 Orchestration", "fleet", "start the stack with docker compose"},
-	{"root", "container", "2.5 Avoid root", "gold", "build container-lab-frontend:v2.0"},
+	{"images", "container", "1.1 Images", "hull", "pull an image or run hello-world", false},
+	{"envvars", "container", "1.2 Environment variables", "oars", "run a MariaDB container with an environment variable", false},
+	{"lifecycle", "container", "1.3 Container lifecycle", "mast", "start the container mariadb-container", false},
+	{"volumes", "container", "1.4 Volumes", "sail", "use the volume volume-mariadb", false},
+	{"frontend", "container", "1.5 Frontend", "dragon", "run the container frontend", false},
+	{"dockerfile", "container", "1.6 Dockerfile", "shields", "build myfirstimage", false},
+	{"multistage", "container", "1.7 Multi-stage build", "longship", "build simple-java-hello-world:v0.2", false},
+	{"debug", "container", "1.8 Debug containers", "crew", "start the container sleepy", false},
+	{"registries", "container", "2.1 Registries", "stripes", "pull nginx:1.30 or tag an image for a registry", true},
+	{"trust", "container", "2.2 Image signing", "raven", "pull alpine:edge", true},
+	{"scanning", "container", "2.3 Secure images", "lookout", "scan an image with trivy", true},
+	{"orchestration", "container", "2.4 Orchestration", "fleet", "start the stack with docker compose", true},
+	{"root", "container", "2.5 Avoid root", "gold", "build container-lab-frontend:v2.0", true},
 
-	{"k8s-deployment", "kubernetes", "1.2 Deployments", "hut", "deploy example-frontend"},
-	{"k8s-service", "kubernetes", "1.3 Services", "door", "expose example-frontend with a service and an ingress"},
-	{"k8s-scaling", "kubernetes", "1.4 Scaling", "extension", "add a readiness probe to example-frontend"},
-	{"k8s-database", "kubernetes", "1.6 Database", "chimney", "connect example-frontend to mariadb"},
-	{"k8s-storage", "kubernetes", "1.7 Storage", "barn", "store the database on the PVC mariadb-data"},
-	{"k8s-secure", "kubernetes", "2.1 Securing the frontend", "palisade", "run example-frontend as non-root"},
-	{"k8s-netpol", "kubernetes", "2.2 Network policies", "tower", "create network policies"},
-	{"k8s-httpbin", "kubernetes", "1.3 Advanced: bring it all together", "well", "deploy httpbin with an ingress"},
-	{"k8s-multicontainer", "kubernetes", "1.2 Advanced: multi-container pod", "banner", "run a pod with two containers"},
+	{"k8s-deployment", "kubernetes", "1.2 Deployments", "hut", "deploy example-frontend", false},
+	{"k8s-service", "kubernetes", "1.3 Services", "door", "expose example-frontend with a service and an ingress", false},
+	{"k8s-scaling", "kubernetes", "1.4 Scaling", "extension", "add a readiness probe to example-frontend", false},
+	{"k8s-database", "kubernetes", "1.6 Database", "chimney", "connect example-frontend to mariadb", false},
+	{"k8s-storage", "kubernetes", "1.7 Storage", "barn", "store the database on the PVC mariadb-data", false},
+	{"k8s-secure", "kubernetes", "2.1 Securing the frontend", "palisade", "run example-frontend as non-root", false},
+	{"k8s-netpol", "kubernetes", "2.2 Network policies", "tower", "create network policies", false},
+	{"k8s-httpbin", "kubernetes", "1.3 Advanced: bring it all together", "well", "deploy httpbin with an ingress", false},
+	{"k8s-multicontainer", "kubernetes", "1.2 Advanced: multi-container pod", "banner", "run a pod with two containers", false},
 }
 
 // imageName strips registry, namespace and tag: "mirror.gcr.io/library/mariadb:12.3" -> "mariadb".

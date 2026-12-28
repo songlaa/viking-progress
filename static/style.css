@@ -52,6 +52,7 @@ canvas { display: block; width: 100%; height: auto; }
 .bar { height: 14px; border: 3px solid var(--text); background: var(--bg); margin: 0.5rem 0 1rem; }
 .bar > div { height: 100%; background: var(--done); }
 ul.labs { list-style: none; padding: 0; margin: 0; }
+h3.bonus { margin: 1rem 0 0.3rem; font-size: 0.95rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
 ul.labs li { padding: 0.3rem 0; border-bottom: 2px dashed #3b5dc9; display: flex; gap: 0.5rem; }
 ul.labs li .mark { width: 1.2rem; flex: none; }
 ul.labs li.done { color: var(--done); }

@@ -10,7 +10,7 @@ const PART_LABELS = {
 };
 
 const RANKS = {
-  harbor: [[0, "Landlubber"], [1, "Deckhand"], [4, "Shipwright"], [8, "Sea jarl"], [13, "Sea king"]],
+  harbor: [[0, "Landlubber"], [1, "Deckhand"], [4, "Shipwright"], [8, "Sea jarl"]],
   village: [[0, "Wanderer"], [1, "Settler"], [3, "Farmer"], [6, "Chieftain"], [9, "Jarl of the isles"]],
 };
 
@@ -33,10 +33,20 @@ function displayName(p) {
   return (p.custom && p.custom.player) || p.name || p.user;
 }
 
-function rank(v, n) {
+// rank from the required milestones; the top rank of the harbor needs all bonus labs too
+function rank(v, req, bonus, bonusTotal) {
   let title = "";
-  for (const [min, t] of RANKS[v]) if (n >= min) title = t;
+  for (const [min, t] of RANKS[v]) if (req >= min) title = t;
+  if (v === "harbor" && req >= 8 && bonusTotal > 0 && bonus === bonusTotal) title = "Sea king";
   return title;
+}
+
+function counts(p, list) {
+  const req = list.filter((c) => !c.optional), opt = list.filter((c) => c.optional);
+  return {
+    req: req.filter((c) => p.done[c.id]).length, reqTotal: req.length,
+    bonus: opt.filter((c) => p.done[c.id]).length, bonusTotal: opt.length,
+  };
 }
 
 function el(tag, attrs = {}, ...children) {
@@ -68,9 +78,9 @@ function drawScene(v, w, h, progress) {
 function renderTrainee(p) {
   const tr = training(view);
   const list = data.checks.filter((c) => c.training === tr);
-  const done = list.filter((c) => p.done[c.id]).length;
-  const next = list.find((c) => !p.done[c.id]);
-  const items = list.map((c) => {
+  const n = counts(p, list);
+  const next = list.find((c) => !c.optional && !p.done[c.id]) || list.find((c) => !p.done[c.id]);
+  const item = (c) => {
     const isDone = !!p.done[c.id];
     const cls = isDone ? "done" : c === next ? "next" : "";
     return el("li", { class: cls },
@@ -78,17 +88,20 @@ function renderTrainee(p) {
       el("span", {}, c.lab,
         el("span", { class: "part" }, "\u2192 " + PART_LABELS[c.part]),
         !isDone && c === next ? el("span", { class: "hint" }, "Next: " + c.hint) : null));
-  });
+  };
+  const required = list.filter((c) => !c.optional), optional = list.filter((c) => c.optional);
   const title = view === "harbor" ? "Your boat" : "Your house";
   return el("div", { class: "trainee" },
     el("div", { class: "scene" }, sceneCanvas(160, 90, drawScene(view, 160, 90, p))),
     el("div", { class: "box" },
       el("h2", {}, `${title} \u00B7 ${displayName(p)}`),
       p.custom && p.custom.boat && view === "harbor" ? el("div", {}, `\u26F5 ${p.custom.boat}`) : null,
-      el("div", { class: "rank" }, rank(view, done)),
-      el("div", {}, `${done} of ${list.length} milestones`),
-      el("div", { class: "bar" }, el("div", { style: `width:${(100 * done) / list.length}%` })),
-      el("ul", { class: "labs" }, ...items)));
+      el("div", { class: "rank" }, rank(view, n.req, n.bonus, n.bonusTotal)),
+      el("div", {}, `${n.req} of ${n.reqTotal} milestones` + (n.bonusTotal ? ` \u00B7 ${n.bonus} of ${n.bonusTotal} bonus` : "")),
+      el("div", { class: "bar" }, el("div", { style: `width:${(100 * n.req) / n.reqTotal}%` })),
+      el("ul", { class: "labs" }, ...required.map(item)),
+      optional.length ? el("h3", { class: "bonus" }, "Bonus (optional labs)") : null,
+      optional.length ? el("ul", { class: "labs" }, ...optional.map(item)) : null));
 }
 
 function renderTeacher() {
@@ -98,18 +111,18 @@ function renderTeacher() {
   const summary = el("div", { class: "summary" }, ...list.map((c) => {
     const count = data.trainees.filter((p) => p.done[c.id]).length;
     return el("div", { class: "row" },
-      el("span", {}, c.lab), el("span", { style: "text-align:right" }, `${count}/${n}`),
+      el("span", {}, c.lab + (c.optional ? " (optional)" : "")), el("span", { style: "text-align:right" }, `${count}/${n}`),
       el("div", { class: "mini" }, el("div", { style: `width:${n ? (100 * count) / n : 0}%` })));
   }));
   const tiles = data.trainees.map((p) => {
-    const done = list.filter((c) => p.done[c.id]).length;
+    const k = counts(p, list);
     const link = (data.links && data.links[p.user]) ? data.links[p.user] + `&view=${view}` : "#";
     return el("div", { class: "box tile" },
       el("a", { href: link, target: "_blank", rel: "noopener", title: "open the trainee view" },
         sceneCanvas(112, 63, drawScene(view, 112, 63, p)),
         el("div", { class: "label" },
-          el("span", { class: "who" }, displayName(p), el("small", {}, `${p.user} \u00B7 ${rank(view, done)}`)),
-          el("span", {}, `${done}/${list.length}`))),
+          el("span", { class: "who" }, displayName(p), el("small", {}, `${p.user} \u00B7 ${rank(view, k.req, k.bonus, k.bonusTotal)}`)),
+          el("span", {}, `${k.req}/${k.reqTotal}` + (k.bonus ? ` +${k.bonus}` : "")))),
       p.error ? el("div", { class: "err" }, p.error) : null);
   });
   return el("div", {},
