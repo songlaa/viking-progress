@@ -14,6 +14,7 @@ type Custom struct {
 	Dragon  string `json:"dragon,omitempty"`
 	Shields string `json:"shields,omitempty"`
 	Roof    string `json:"roof,omitempty"`
+	Vikings string `json:"vikings,omitempty"`
 }
 
 const customConfigMap = "viking"
@@ -34,6 +35,19 @@ func color(v string) string {
 	}
 	if hexColor.MatchString(v) {
 		return v
+	}
+	return ""
+}
+
+// gender accepts male, female or mixed (with a few synonyms) and returns "" for anything else.
+func gender(v string) string {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "male", "men", "man", "m":
+		return "male"
+	case "female", "women", "woman", "f", "w":
+		return "female"
+	case "mixed", "both":
+		return "mixed"
 	}
 	return ""
 }
@@ -62,6 +76,7 @@ func parseCustom(data map[string]string) *Custom {
 		Dragon:  color(data["dragon"]),
 		Shields: color(data["shields"]),
 		Roof:    color(data["roof"]),
+		Vikings: gender(data["vikings"]),
 	}
 	if *c == (Custom{}) {
 		return nil

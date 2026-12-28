@@ -91,8 +91,18 @@ function renderTrainee(p) {
   };
   const required = list.filter((c) => !c.optional), optional = list.filter((c) => c.optional);
   const title = view === "harbor" ? "Your boat" : "Your house";
+  const custom = p.custom || {};
+  const crewCards = Art.sceneCrew(view, partsOf(p, tr)).map((id) => {
+    const ch = Art.crew(id, custom);
+    return el("figure", { class: "member" },
+      sceneCanvas(30, 36, (ctx, t) => Art.portrait(ctx, 30, 36, id, t, custom)),
+      el("figcaption", {}, ch.name, el("small", {}, ch.role)));
+  });
   return el("div", { class: "trainee" },
-    el("div", { class: "scene" }, sceneCanvas(160, 90, drawScene(view, 160, 90, p))),
+    el("div", {},
+      el("div", { class: "scene" }, sceneCanvas(160, 90, drawScene(view, 160, 90, p))),
+      el("h3", { class: "bonus" }, view === "harbor" ? "Your crew" : "Your villagers"),
+      el("div", { class: "crew" }, ...crewCards)),
     el("div", { class: "box" },
       el("h2", {}, `${title} \u00B7 ${displayName(p)}`),
       p.custom && p.custom.boat && view === "harbor" ? el("div", {}, `\u26F5 ${p.custom.boat}`) : null,

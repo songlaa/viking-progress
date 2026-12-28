@@ -407,8 +407,8 @@ func demo(s *store, trainees int) {
 					level[u]++
 				}
 			}
-			s.setCustom("user12", parseCustom(map[string]string{"player": "Ivar the Boneless", "boat": "Sea Dragon", "sail": "blue", "dragon": "purple", "roof": "orange"}))
-			s.setCustom("user9", parseCustom(map[string]string{"boat": "Wave Rider", "sail": "green", "shields": "gold", "roof": "red"}))
+			s.setCustom("user12", parseCustom(map[string]string{"player": "Ivar the Boneless", "boat": "Sea Dragon", "sail": "blue", "dragon": "purple", "roof": "orange", "vikings": "male"}))
+			s.setCustom("user9", parseCustom(map[string]string{"boat": "Wave Rider", "sail": "green", "shields": "gold", "roof": "red", "vikings": "female"}))
 			nm := map[string]string{}
 			for i := 1; i <= trainees; i++ {
 				nm[fmt.Sprintf("user%d", i)] = names[(i-1)%len(names)]

@@ -32,7 +32,10 @@ data:
   dragon: purple
   shields: gold
   roof: orange
+  vikings: female             # male, female or mixed (default) for all characters
 ```
+
+The crew has six characters (captain, navigator, warrior, elder, scout, farmer) with an own face, hair, headgear, clothes and item. They join the boat and the village with the progress and are shown as cards below the scene. `vikings` switches all of them to the male or female variant, `mixed` keeps half of each.
 
 ## Configuration
 

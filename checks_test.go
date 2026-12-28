@@ -136,6 +136,11 @@ func TestParseCustom(t *testing.T) {
 	if c == nil || c.Player != "Astrid the very long" || c.Sail != "#a77bd9" || c.Dragon != "#12ab34" || c.Roof != "" {
 		t.Fatalf("unexpected custom: %+v", c)
 	}
+	for in, want := range map[string]string{" Women ": "female", "m": "male", "mixed": "mixed", "robots": ""} {
+		if got := gender(in); got != want {
+			t.Errorf("gender(%q) = %q, want %q", in, got, want)
+		}
+	}
 	if parseCustom(map[string]string{"foo": "bar"}) != nil {
 		t.Fatal("empty config must be nil")
 	}

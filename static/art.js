@@ -88,39 +88,511 @@ function eyes(c, x, y, gap, r) {
 // ---------------------------------------------------------------------------------------------
 // characters
 
-// standing viking with the feet on groundY
-function standingViking(c, x, groundY, s, t, opts = {}) {
-  viking(c, x, groundY - 2.6 * s - 4.6 * s, s, t, { ...opts, body: true });
+// The crew: every character has an own face, hair, headgear, clothes and item. The ConfigMap key
+// "vikings" switches all of them to the male or female variant, "mixed" (default) uses the field
+// mixed of each character.
+const CREW = [
+  { // 0 captain
+    name: { m: "Ragnar", f: "Freydis" }, role: { m: "Captain", f: "Captain" },
+    skin: "#ffd7b5", hairC: "#e8743b", head: "horned", gold: true, eyes: "round", brows: "bold", mouth: "grin",
+    tunic: "#5aa9e6", trim: C.gold, cape: "#e75a68", fur: "#efe2c8", pendant: true, item: "axe",
+    m: { beard: "long" }, f: { hair: "braids", earrings: true }, mixed: "m",
+  },
+  { // 1 young navigator
+    name: { m: "Leif", f: "Sigrid" }, role: { m: "Navigator", f: "Navigator" },
+    skin: "#f6c9a0", hairC: "#ffd166", head: "band", band: "#5aa9e6", eyes: "happy", brows: "soft", mouth: "smile",
+    freckles: true, tunic: "#62cc8f", trim: "#fff6e5",
+    m: { beard: "none" }, f: { hair: "ponytail" }, mixed: "f",
+  },
+  { // 2 warrior
+    name: { m: "Bjorn", f: "Lagertha" }, role: { m: "Warrior", f: "Shieldmaiden" },
+    skin: "#a8673f", hairC: "#3a2f4a", head: "winged", eyes: "round", brows: "angry", mouth: "smirk", scar: true,
+    tunic: "#b8434f", trim: "#4a4458", fur: "#6b5b4b", pendant: true, item: "spear", shield: true,
+    m: { beard: "full" }, f: { hair: "long", paint: true, earrings: true }, mixed: "m",
+  },
+  { // 3 elder
+    name: { m: "Ulf", f: "Gudrun" }, role: { m: "Elder", f: "Elder" },
+    skin: "#f2c4a0", hairC: "#ececf2", head: "hood", hood: "#7f9a6a", eyes: "sleepy", brows: "bushy", mouth: "smile",
+    tunic: "#a77bd9", trim: C.gold, item: "staff",
+    m: { beard: "long" }, f: { hair: "long", earrings: true }, mixed: "f",
+  },
+  { // 4 scout
+    name: { m: "Erik", f: "Ingrid" }, role: { m: "Scout", f: "Scout" },
+    skin: "#d9a172", hairC: "#7a4a24", head: "nasal", eyes: "patch", brows: "bold", mouth: "o",
+    tunic: "#c98a4b", trim: "#62cc8f", item: "spyglass",
+    m: { beard: "stache" }, f: { hair: "pigtails" }, mixed: "m",
+  },
+  { // 5 farmer
+    name: { m: "Olaf", f: "Helga" }, role: { m: "Farmer", f: "Farmer" },
+    skin: "#8d5a3b", hairC: "#c0532e", head: "fur", eyes: "wink", brows: "soft", mouth: "laugh",
+    tunic: "#3cc4c4", trim: "#ffd166", item: "mug",
+    m: { beard: "short" }, f: { hair: "braids", flower: true }, mixed: "f",
+  },
+];
+
+// crew returns character i in the variant chosen with custom.vikings
+function crew(i, custom = {}) {
+  const ch = CREW[i % CREW.length];
+  const g = custom.vikings === "male" ? "m" : custom.vikings === "female" ? "f" : ch.mixed;
+  return { ...ch, ...ch[g], female: g === "f", id: i, name: ch.name[g], role: ch.role[g] };
 }
 
-// viking: chibi head with a big horned helmet and a beard; (x, y) is the head center
+// characters on the boat: the captain sails alone until the crew lab, the longship has room for more
+function boatCrew(parts) {
+  return !parts.has("crew") ? [0] : parts.has("longship") ? [0, 2, 3, 1] : [0, 1];
+}
+
+// sceneCrew lists the characters visible in a scene (for the crew cards)
+function sceneCrew(view, parts) {
+  if (view === "village") return [[5, true], [3, parts.has("extension")], [2, parts.has("tower")], [1, parts.has("well")]].filter((v) => v[1]).map((v) => v[0]);
+  if (!parts.has("hull")) return [1];
+  const ids = boatCrew(parts);
+  return parts.has("mast") && parts.has("lookout") ? [...ids, 4] : ids;
+}
+
+// portrait draws a character large on a card of w x h scene units
+function portrait(c, w, h, id, t, custom) {
+  const g = c.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, "#e8f6ff");
+  g.addColorStop(1, "#c9ead0");
+  c.fillStyle = g;
+  c.fillRect(0, 0, w, h);
+  shape(c, ellipse(w * 0.45, h - 2.6, w * 0.3, 1.5), "rgba(43,35,64,0.15)", { stroke: false });
+  standingViking(c, w * 0.45, h - 2.6, h / 16, t, { ch: crew(id, custom) });
+}
+
+const line = (c, path, color, w) => {
+  c.beginPath();
+  path(c);
+  c.lineWidth = w;
+  c.strokeStyle = color;
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  c.stroke();
+};
+
+// standing viking with the feet on groundY
+function standingViking(c, x, groundY, s, t, opts = {}) {
+  viking(c, x, groundY - 7.2 * s, s, t, { ...opts, body: true });
+}
+
+// viking: chibi character, (x, y) is the head center; opts: ch (from crew), body, wave, item
 function viking(c, x, y, s, t, opts = {}) {
+  c.save();
+  c.translate(x, y);
+  c.scale(s, s);
+  drawViking(c, 0, 0, 1, t, opts);
+  c.restore();
+}
+
+function drawViking(c, x, y, s, t, opts) {
+  const ch = opts.ch || crew(0);
   const r = 2.6 * s;
-  if (opts.body) {
-    shape(c, rrect(x - 1.9 * s, y + r * 0.7, 3.8 * s, 4 * s, 1.6 * s), opts.tunic || C.red);
-    thick(c, (p) => { p.moveTo(x - 1.2 * s, y + r + 3.6 * s); p.lineTo(x - 1.2 * s, y + r + 4.6 * s); }, C.woodD, 0.7 * s);
-    thick(c, (p) => { p.moveTo(x + 1.2 * s, y + r + 3.6 * s); p.lineTo(x + 1.2 * s, y + r + 4.6 * s); }, C.woodD, 0.7 * s);
-    const wave = opts.wave ? Math.sin(t * 6) * 0.8 : 0;
-    thick(c, (p) => { p.moveTo(x + 1.8 * s, y + r + 1.2 * s); p.lineTo(x + 3.2 * s, y + r - 0.6 * s - wave); }, C.skin, 0.8 * s);
+  const item = opts.wave ? null : "item" in opts ? opts.item : ch.item;
+  backHair(c, x, y, r, ch, t);
+  if (opts.body) body(c, x, y, r, s, ch, t, item, !!opts.wave);
+  if (ch.head === "hood") shape(c, ellipse(x, y - 0.05 * r, 1.3 * r, 1.32 * r), ch.hood);
+  shape(c, circle(x, y, r), ch.skin);
+  face(c, x, y, r, ch, t);
+  beard(c, x, y, r, ch);
+  mouth(c, x, y, r, ch);
+  sideHair(c, x, y, r, ch);
+  headgear(c, x, y, r, ch, t);
+  frontHair(c, x, y, r, ch);
+  if (item === "spyglass") spyglass(c, x, y, r, ch);
+  if (opts.body && (item === "spear" || item === "staff")) drawPole(c, x, y, r, s, ch, item);
+}
+
+function backHair(c, x, y, r, ch, t) {
+  if (!ch.female) return;
+  if (ch.hair === "long") {
+    shape(c, (p) => {
+      p.moveTo(x - 1.05 * r, y - 0.2 * r);
+      p.lineTo(x - 1.25 * r, y + 1.5 * r);
+      p.quadraticCurveTo(x, y + 2.0 * r, x + 1.25 * r, y + 1.5 * r);
+      p.lineTo(x + 1.05 * r, y - 0.2 * r);
+      p.closePath();
+    }, ch.hairC);
   }
-  shape(c, ellipse(x, y + r * 0.75, r * 0.95, r * 0.75), C.beard);
-  shape(c, circle(x, y, r), C.skin);
-  // horns
+  if (ch.hair === "ponytail") {
+    const sw = Math.sin(t * 2.5 + ch.id) * 0.25 * r;
+    shape(c, (p) => {
+      p.moveTo(x - 0.75 * r, y - 0.75 * r);
+      p.quadraticCurveTo(x - 2.0 * r, y - 0.7 * r, x - 1.7 * r + sw, y + 1.3 * r);
+      p.quadraticCurveTo(x - 1.35 * r, y + 0.2 * r, x - 0.95 * r, y - 0.1 * r);
+      p.closePath();
+    }, ch.hairC);
+  }
+}
+
+function body(c, x, y, r, s, ch, t, item, wave) {
+  const top = y + r * 0.7, feet = y + 7.2 * s, sy = top + 0.7 * s;
+  if (ch.cape) {
+    const fl = Math.sin(t * 2 + ch.id) * 0.25 * s;
+    shape(c, (p) => {
+      p.moveTo(x - 1.6 * s, top + 0.2 * s);
+      p.lineTo(x - 2.7 * s - fl, feet - 0.9 * s);
+      p.quadraticCurveTo(x, feet - 0.2 * s, x + 2.7 * s + fl, feet - 0.9 * s);
+      p.lineTo(x + 1.6 * s, top + 0.2 * s);
+      p.closePath();
+    }, ch.cape);
+  }
+  // long items stand behind the character
+  const pole = item === "spear" || item === "staff";
+  const [hx, hy] = poleHand(x, top, s);
+  // legs and boots
+  const legTop = ch.female ? feet - 1.4 * s : feet - 2 * s;
+  for (const sd of [-1, 1]) {
+    thick(c, (p) => { p.moveTo(x + sd * 0.95 * s, legTop); p.lineTo(x + sd * 0.95 * s, feet - 0.5 * s); }, "#8a6a4a", 0.95 * s);
+    shape(c, ellipse(x + sd * 1.15 * s, feet - 0.35 * s, 0.8 * s, 0.42 * s), C.woodD, { lw: 0.3 });
+  }
+  // left arm (behind the clothes) with the hand
+  thick(c, (p) => { p.moveTo(x - 1.5 * s, sy); p.lineTo(x - 2.5 * s, top + 2.9 * s); }, ch.tunic, 0.9 * s);
+  if (ch.female) {
+    // linen underdress, apron dress with straps, oval brooches and a string of beads
+    shape(c, (p) => { p.moveTo(x - 1.8 * s, top); p.lineTo(x - 2.4 * s, feet - 1.1 * s); p.lineTo(x + 2.4 * s, feet - 1.1 * s); p.lineTo(x + 1.8 * s, top); p.closePath(); }, "#fff1d6");
+    const apron = (p) => { p.moveTo(x - 1.55 * s, top + 0.9 * s); p.lineTo(x - 2.05 * s, feet - 1.3 * s); p.lineTo(x + 2.05 * s, feet - 1.3 * s); p.lineTo(x + 1.55 * s, top + 0.9 * s); p.closePath(); };
+    shape(c, apron, ch.tunic);
+    c.save();
+    c.beginPath();
+    apron(c);
+    c.clip();
+    c.fillStyle = ch.trim;
+    c.fillRect(x - 3 * s, feet - 1.9 * s, 6 * s, 0.45 * s);
+    c.restore();
+    shape(c, apron, null);
+    for (const sd of [-1, 1]) line(c, (p) => { p.moveTo(x + sd * 1.1 * s, top + 0.9 * s); p.lineTo(x + sd * 1.1 * s, top); }, ch.tunic, 0.45 * s);
+    const beads = ["#e75a68", "#ffd166", "#5aa9e6", "#62cc8f", "#ffd166", "#e75a68"];
+    beads.forEach((col, k) => {
+      const u = (k + 0.5) / beads.length;
+      dot(c, x - 1.1 * s + u * 2.2 * s, top + 1.05 * s + Math.sin(u * Math.PI) * 0.8 * s, 0.22 * s, col);
+    });
+    for (const sd of [-1, 1]) shape(c, ellipse(x + sd * 1.1 * s, top + 0.85 * s, 0.42 * s, 0.55 * s), C.gold, { lw: 0.3 });
+  } else {
+    // tunic with a trim, belt and buckle
+    const tunic = (p) => { p.moveTo(x - 1.8 * s, top); p.lineTo(x - 2.25 * s, feet - 1.6 * s); p.lineTo(x + 2.25 * s, feet - 1.6 * s); p.lineTo(x + 1.8 * s, top); p.closePath(); };
+    shape(c, tunic, ch.tunic);
+    c.save();
+    c.beginPath();
+    tunic(c);
+    c.clip();
+    c.fillStyle = ch.trim;
+    c.fillRect(x - 3 * s, feet - 2.15 * s, 6 * s, 0.55 * s);
+    c.fillRect(x - 0.25 * s, top, 0.5 * s, 1.4 * s);
+    c.restore();
+    shape(c, tunic, null);
+    shape(c, rrect(x - 2.05 * s, top + 2.2 * s, 4.1 * s, 0.6 * s, 0.2 * s), C.woodD, { lw: 0.3 });
+    shape(c, rrect(x - 0.4 * s, top + 2.12 * s, 0.8 * s, 0.76 * s, 0.15 * s), C.gold, { lw: 0.3 });
+  }
+  if (ch.pendant) {
+    // Thor's hammer
+    line(c, (p) => { p.moveTo(x - 0.7 * s, top + 0.1 * s); p.quadraticCurveTo(x, top + 1.1 * s, x + 0.7 * s, top + 0.1 * s); }, C.ol, 0.15 * s);
+    shape(c, (p) => { p.moveTo(x - 0.15 * s, top + 0.75 * s); p.lineTo(x + 0.15 * s, top + 0.75 * s); p.lineTo(x + 0.15 * s, top + 1.2 * s); p.lineTo(x + 0.45 * s, top + 1.2 * s); p.lineTo(x + 0.45 * s, top + 1.6 * s); p.lineTo(x - 0.45 * s, top + 1.6 * s); p.lineTo(x - 0.45 * s, top + 1.2 * s); p.lineTo(x - 0.15 * s, top + 1.2 * s); p.closePath(); }, C.gold, { lw: 0.2 });
+  }
+  if (ch.head === "hood") {
+    // mantle of the hood over the shoulders
+    shape(c, (p) => { p.moveTo(x - 2.1 * s, top + 1.4 * s); p.quadraticCurveTo(x - 1.6 * s, top - 0.2 * s, x, top - 0.1 * s); p.quadraticCurveTo(x + 1.6 * s, top - 0.2 * s, x + 2.1 * s, top + 1.4 * s); p.quadraticCurveTo(x, top + 2.3 * s, x - 2.1 * s, top + 1.4 * s); p.closePath(); }, ch.hood);
+  }
+  if (ch.fur) {
+    for (let k = 0; k < 5; k++) shape(c, circle(x - 1.7 * s + k * 0.85 * s, top + 0.25 * s + Math.abs(k - 2) * -0.1 * s, 0.6 * s), ch.fur, { lw: 0.3 });
+  }
+  dot(c, x - 2.5 * s, top + 2.9 * s, 0.5 * s, ch.skin);
+  if (ch.shield) {
+    const bx = x - 2.4 * s, by = top + 2.5 * s, br = 1.75 * s;
+    shape(c, circle(bx, by, br), "#e75a68");
+    c.beginPath();
+    c.moveTo(bx, by);
+    c.arc(bx, by, br - 0.25, 0, Math.PI / 2);
+    c.moveTo(bx, by);
+    c.arc(bx, by, br - 0.25, Math.PI, Math.PI * 1.5);
+    c.fillStyle = "#fff6e5";
+    c.fill();
+    shape(c, circle(bx, by, br * 0.3), C.helmet, { lw: 0.3 });
+  }
+  // right arm with the item
+  const wv = wave ? Math.sin(t * 6) * 0.8 * s : 0;
+  const hand = wave ? [x + 3.2 * s, top - 0.3 * s - wv] : item === "spyglass" ? [x + 2.5 * s, top + 2.9 * s]
+    : pole ? [hx, hy] : item ? [x + 3 * s, top + 0.6 * s] : [x + 2.5 * s, top + 2.9 * s];
+  thick(c, (p) => { p.moveTo(x + 1.5 * s, sy); p.lineTo(hand[0], hand[1]); }, ch.tunic, 0.9 * s);
+  if (item === "axe") {
+    const [ax, ay] = hand;
+    thick(c, (p) => { p.moveTo(ax - 0.2 * s, ay + 1.2 * s); p.lineTo(ax + 0.3 * s, ay - 3 * s); }, C.woodD, 0.45 * s);
+    shape(c, (p) => { p.moveTo(ax + 0.2 * s, ay - 2.1 * s); p.quadraticCurveTo(ax + 1.4 * s, ay - 2.2 * s, ax + 1.9 * s, ay - 1.4 * s); p.quadraticCurveTo(ax + 2.1 * s, ay - 2.7 * s, ax + 1.6 * s, ay - 3.8 * s); p.quadraticCurveTo(ax + 1.2 * s, ay - 3 * s, ax + 0.3 * s, ay - 3 * s); p.closePath(); }, C.helmet, { lw: 0.35 });
+  }
+  if (item === "mug") {
+    const [mx, my] = hand;
+    shape(c, rrect(mx - 0.1 * s, my - 1.7 * s, 1.5 * s, 1.9 * s, 0.25 * s), C.wood, { lw: 0.35 });
+    line(c, (p) => { p.moveTo(mx - 0.1 * s, my - 1.15 * s); p.lineTo(mx + 1.4 * s, my - 1.15 * s); p.moveTo(mx - 0.1 * s, my - 0.35 * s); p.lineTo(mx + 1.4 * s, my - 0.35 * s); }, C.woodD, 0.18 * s);
+    for (const [fx, fr] of [[0.15, 0.45], [0.7, 0.55], [1.2, 0.42]]) dot(c, mx + fx * s, my - 1.8 * s, fr * s, "#fffaf0");
+  }
+  dot(c, hand[0], hand[1], 0.5 * s, ch.skin);
+}
+
+const poleHand = (x, top, s) => [x + 3.3 * s, top + 1.9 * s];
+
+// staff and spear are held in front of the character
+function drawPole(c, x, y, r, s, ch, item) {
+  const top = y + r * 0.7, feet = y + 7.2 * s;
+  const [hx, hy] = poleHand(x, top, s);
+  if (item === "staff") {
+    thick(c, (p) => { p.moveTo(hx, feet); p.lineTo(hx, top - 4.6 * s); }, C.woodD, 0.55 * s);
+    shape(c, circle(hx, top - 4.9 * s, 0.65 * s), "#7fd1ff", { lw: 0.3 });
+    dot(c, hx - 0.2 * s, top - 5.1 * s, 0.2 * s, "#fff");
+  } else {
+    thick(c, (p) => { p.moveTo(hx, feet - 0.3 * s); p.lineTo(hx, top - 5.4 * s); }, C.woodD, 0.45 * s);
+    shape(c, (p) => { p.moveTo(hx - 0.6 * s, top - 5.3 * s); p.lineTo(hx, top - 7.3 * s); p.lineTo(hx + 0.6 * s, top - 5.3 * s); p.closePath(); }, C.helmet, { lw: 0.35 });
+  }
+  dot(c, hx, hy, 0.5 * s, ch.skin);
+}
+
+function eyeAt(c, ex, ey, er, style, ch, blink) {
+  const lw = er * 0.55;
+  if (style === "happy" || style === "closed" || (blink && style !== "patch-eye")) {
+    const up = style === "happy" || style === "closed";
+    line(c, (p) => {
+      if (up) p.arc(ex, ey + er * 0.45, er * 0.95, Math.PI * 1.1, Math.PI * 1.9);
+      else { p.moveTo(ex - er, ey); p.quadraticCurveTo(ex, ey + er * 0.6, ex + er, ey); }
+    }, C.ol, lw);
+    return;
+  }
+  dot(c, ex, ey, er, C.ol);
+  dot(c, ex + er * 0.35, ey - er * 0.4, er * 0.4, "#fff");
+  if (style === "sleepy") {
+    c.beginPath();
+    c.arc(ex, ey, er * 1.15, Math.PI, 0);
+    c.closePath();
+    c.fillStyle = ch.skin;
+    c.fill();
+    line(c, (p) => { p.moveTo(ex - er * 1.1, ey); p.lineTo(ex + er * 1.1, ey); }, C.ol, lw * 0.8);
+  }
+}
+
+function face(c, x, y, r, ch, t) {
+  const ey = y + 0.32 * r, gap = 0.42 * r, er = 0.19 * r;
+  const blink = (t + ch.id * 1.37) % 4.3 < 0.14;
+  if (!ch.beard || ch.beard === "none" || ch.beard === "stache") {
+    dot(c, x - 0.68 * r, y + 0.58 * r, 0.2 * r, C.blush);
+    dot(c, x + 0.68 * r, y + 0.58 * r, 0.2 * r, C.blush);
+  }
+  if (ch.freckles) {
+    for (const sd of [-1, 1]) for (const [fx, fy] of [[0.5, 0.52], [0.62, 0.6], [0.72, 0.5]]) dot(c, x + sd * fx * r, y + fy * r, 0.045 * r, shade(ch.skin, 0.7));
+  }
+  if (ch.paint) {
+    for (const sd of [-1, 1]) for (const dy of [0.56, 0.68]) line(c, (p) => { p.moveTo(x + sd * 0.3 * r, y + dy * r); p.lineTo(x + sd * 0.72 * r, y + dy * r); }, "#3a6fd8", 0.07 * r);
+  }
+  for (const sd of [-1, 1]) {
+    const ex = x + sd * gap;
+    let style = ch.eyes;
+    if (style === "wink") style = sd > 0 ? "closed" : "round";
+    if (style === "patch") style = sd < 0 ? "patch-eye" : "round";
+    if (style === "patch-eye") {
+      line(c, (p) => { p.moveTo(x - 0.98 * r, ey - 0.12 * r); p.lineTo(x + 0.9 * r, y - 0.45 * r); }, C.ol, 0.07 * r);
+      shape(c, ellipse(ex, ey, er * 1.6, er * 1.35), C.ol, { lw: 0.2 });
+      continue;
+    }
+    eyeAt(c, ex, ey, er, style, ch, blink);
+    if (ch.female && style !== "closed" && style !== "happy" && !blink) {
+      line(c, (p) => { p.moveTo(ex + sd * er * 0.8, ey - er * 0.6); p.lineTo(ex + sd * er * 1.5, ey - er * 1.1); p.moveTo(ex + sd * er * 0.2, ey - er * 0.95); p.lineTo(ex + sd * er * 0.6, ey - er * 1.6); }, C.ol, 0.05 * r);
+    }
+    // eyebrows
+    const by = ey - 0.33 * r, bc = ch.brows === "bushy" ? ch.hairC : shade(ch.hairC, 0.55);
+    if (ch.brows === "bushy") {
+      shape(c, ellipse(ex + sd * 0.05 * r, by, 0.24 * r, 0.11 * r, sd * 0.2), bc, { lw: 0.2 });
+    } else {
+      const tilt = ch.brows === "angry" ? 0.12 : 0;
+      const w = ch.brows === "bold" ? 0.1 * r : 0.06 * r;
+      line(c, (p) => { p.moveTo(ex - sd * 0.15 * r, by + tilt * r); p.quadraticCurveTo(ex + sd * 0.05 * r, by - 0.08 * r, ex + sd * 0.22 * r, by - tilt * 0.5 * r); }, bc, w);
+    }
+  }
+  if (ch.scar) {
+    line(c, (p) => { p.moveTo(x + 0.62 * r, ey - 0.28 * r); p.lineTo(x + 0.8 * r, ey + 0.32 * r); }, "#e88f8f", 0.07 * r);
+    for (const u of [0.3, 0.65]) line(c, (p) => { p.moveTo(x + (0.62 + 0.18 * u) * r - 0.08 * r, ey + (-0.28 + 0.6 * u) * r); p.lineTo(x + (0.62 + 0.18 * u) * r + 0.08 * r, ey + (-0.28 + 0.6 * u) * r - 0.03 * r); }, "#e88f8f", 0.04 * r);
+  }
+  // nose
+  shape(c, ellipse(x, y + 0.5 * r, 0.13 * r, 0.1 * r), shade(ch.skin, 0.86), { stroke: false });
+}
+
+function beard(c, x, y, r, ch) {
+  const b = ch.beard;
+  if (!b || b === "none") return;
+  const col = ch.hairC, dk = shade(ch.hairC, 0.78);
+  if (b !== "stache") {
+    const len = b === "long" ? 1.85 : b === "full" ? 1.45 : 1.15;
+    const side = b === "short" ? 0.5 : 0.25;
+    shape(c, (p) => {
+      p.moveTo(x - 0.99 * r, y + side * r);
+      p.quadraticCurveTo(x - 1.1 * r, y + (len * 0.7 + 0.2) * r, x, y + len * r);
+      p.quadraticCurveTo(x + 1.1 * r, y + (len * 0.7 + 0.2) * r, x + 0.99 * r, y + side * r);
+      p.quadraticCurveTo(x + 0.75 * r, y + 0.66 * r, x, y + 0.62 * r);
+      p.quadraticCurveTo(x - 0.75 * r, y + 0.66 * r, x - 0.99 * r, y + side * r);
+      p.closePath();
+    }, col);
+    for (const sd of [-1, 1]) {
+      line(c, (p) => { p.moveTo(x + sd * 0.55 * r, y + 0.85 * r); p.quadraticCurveTo(x + sd * 0.5 * r, y + (len - 0.3) * r, x + sd * 0.25 * r, y + (len - 0.15) * r); }, dk, 0.06 * r);
+    }
+    if (b === "long") {
+      for (const sd of [-1, 1]) {
+        for (let k = 0; k < 3; k++) shape(c, ellipse(x + sd * 0.3 * r, y + (1.75 + k * 0.22) * r, 0.14 * r, 0.13 * r), col, { lw: 0.25 });
+        shape(c, circle(x + sd * 0.3 * r, y + 2.45 * r, 0.12 * r), C.gold, { lw: 0.25 });
+      }
+    }
+  }
+  // moustache
+  const big = b === "stache";
   for (const sd of [-1, 1]) {
     shape(c, (p) => {
-      p.moveTo(x + sd * r * 0.85, y - r * 0.35);
-      p.quadraticCurveTo(x + sd * r * 2.0, y - r * 0.4, x + sd * r * 1.55, y - r * 1.65);
-      p.quadraticCurveTo(x + sd * r * 1.35, y - r * 0.85, x + sd * r * 0.65, y - r * 0.85);
+      p.moveTo(x, y + 0.56 * r);
+      p.quadraticCurveTo(x + sd * 0.4 * r, y + 0.46 * r, x + sd * (big ? 0.85 : 0.62) * r, y + (big ? 0.42 : 0.68) * r);
+      p.quadraticCurveTo(x + sd * 0.35 * r, y + 0.8 * r, x, y + 0.66 * r);
       p.closePath();
-    }, C.horn);
+    }, col, { lw: 0.3 });
   }
-  // helmet
-  shape(c, (p) => { p.arc(x, y - r * 0.15, r * 1.05, Math.PI, 0); p.closePath(); }, C.helmet);
-  shape(c, rrect(x - r * 1.1, y - r * 0.3, r * 2.2, r * 0.42, r * 0.2), C.helmetD);
-  dot(c, x, y - r * 0.75, r * 0.18, C.gold);
-  eyes(c, x, y + r * 0.28, r * 0.42, r * 0.2);
-  dot(c, x - r * 0.72, y + r * 0.62, r * 0.22, C.blush);
-  dot(c, x + r * 0.72, y + r * 0.62, r * 0.22, C.blush);
+}
+
+function mouth(c, x, y, r, ch) {
+  const bearded = ch.beard && ch.beard !== "none" && ch.beard !== "stache";
+  const my = bearded || ch.beard === "stache" ? y + 0.8 * r : y + 0.7 * r;
+  const lip = ch.female ? "#c4506a" : C.ol;
+  const m = ch.mouth;
+  if (m === "smile" || m === "smirk") {
+    line(c, (p) => {
+      if (m === "smile") p.arc(x, my - 0.16 * r, 0.2 * r, Math.PI * 0.2, Math.PI * 0.8);
+      else { p.moveTo(x - 0.18 * r, my); p.quadraticCurveTo(x + 0.05 * r, my + 0.1 * r, x + 0.26 * r, my - 0.1 * r); }
+    }, lip, 0.08 * r);
+  } else if (m === "o") {
+    shape(c, ellipse(x, my, 0.09 * r, 0.11 * r), "#7a2a3a", { lw: 0.2 });
+  } else {
+    const w = m === "laugh" ? 0.3 : 0.24;
+    const d = (p) => { p.moveTo(x - w * r, my - 0.06 * r); p.quadraticCurveTo(x, my + 0.42 * r, x + w * r, my - 0.06 * r); p.closePath(); };
+    shape(c, d, "#7a2a3a", { lw: 0.25 });
+    c.save();
+    c.beginPath();
+    d(c);
+    c.clip();
+    c.fillStyle = "#fff";
+    c.fillRect(x - r, my - 0.1 * r, 2 * r, 0.1 * r);
+    dot(c, x, my + 0.22 * r, 0.14 * r, "#ff8fa3");
+    c.restore();
+  }
+}
+
+function sideHair(c, x, y, r, ch) {
+  for (const sd of [-1, 1]) {
+    const long = ch.female && ch.hair !== "pigtails";
+    shape(c, (p) => {
+      p.moveTo(x + sd * 0.7 * r, y - 0.35 * r);
+      p.quadraticCurveTo(x + sd * 1.15 * r, y - 0.2 * r, x + sd * 1.08 * r, y + (long ? 0.85 : 0.35) * r);
+      p.quadraticCurveTo(x + sd * 0.92 * r, y + 0.1 * r, x + sd * 0.78 * r, y - 0.05 * r);
+      p.closePath();
+    }, ch.hairC, { lw: 0.3 });
+  }
+  if (ch.earrings) {
+    for (const sd of [-1, 1]) {
+      line(c, (p) => { p.moveTo(x + sd * 0.98 * r, y + 0.4 * r); p.lineTo(x + sd * 0.98 * r, y + 0.55 * r); }, C.goldD, 0.05 * r);
+      shape(c, circle(x + sd * 0.98 * r, y + 0.64 * r, 0.1 * r), C.gold, { lw: 0.2 });
+    }
+  }
+}
+
+function headgear(c, x, y, r, ch, t) {
+  const hy = y - 0.12 * r;
+  const h = ch.head;
+  if (h === "horned" || h === "winged") {
+    if (h === "horned") {
+      for (const sd of [-1, 1]) {
+        shape(c, (p) => {
+          p.moveTo(x + sd * r * 0.85, hy - r * 0.35);
+          p.quadraticCurveTo(x + sd * r * 2.0, hy - r * 0.4, x + sd * r * 1.55, hy - r * 1.65);
+          p.quadraticCurveTo(x + sd * r * 1.35, hy - r * 0.85, x + sd * r * 0.65, hy - r * 0.85);
+          p.closePath();
+        }, C.horn);
+        line(c, (p) => { p.moveTo(x + sd * r * 1.25, hy - r * 0.45); p.quadraticCurveTo(x + sd * r * 1.45, hy - r * 0.7, x + sd * r * 1.3, hy - r * 0.9); }, "#e6d3ae", 0.06 * r);
+      }
+    } else {
+      const flap = Math.sin(t * 3 + ch.id) * 0.06;
+      for (const sd of [-1, 1]) {
+        for (let k = 0; k < 3; k++) {
+          const a = -Math.PI / 2 + sd * (0.35 + k * 0.32 + flap);
+          shape(c, ellipse(x + sd * 0.95 * r + Math.cos(a) * 0.45 * r, hy - 0.5 * r + Math.sin(a) * 0.45 * r, 0.5 * r - k * 0.06 * r, 0.16 * r, a), "#fff", { lw: 0.3 });
+        }
+      }
+    }
+    shape(c, (p) => { p.arc(x, hy - r * 0.15, r * 1.05, Math.PI, 0); p.closePath(); }, C.helmet);
+    line(c, (p) => { p.arc(x - 0.2 * r, hy - 0.2 * r, r * 0.75, Math.PI * 1.2, Math.PI * 1.45); }, "#eef3fa", 0.12 * r);
+    shape(c, rrect(x - r * 1.1, hy - r * 0.3, r * 2.2, r * 0.42, r * 0.2), ch.gold ? C.gold : C.helmetD);
+    for (let k = -2; k <= 2; k++) dot(c, x + k * 0.4 * r, hy - 0.09 * r, 0.06 * r, ch.gold ? C.goldD : "#eef3fa");
+    if (ch.gold) shape(c, circle(x, hy - r * 0.72, r * 0.2), "#e75a68", { lw: 0.3 });
+    else dot(c, x, hy - r * 0.75, r * 0.18, C.gold);
+  } else if (h === "nasal") {
+    shape(c, (p) => {
+      p.moveTo(x - 1.06 * r, hy - 0.15 * r);
+      p.quadraticCurveTo(x - 1.0 * r, hy - 1.15 * r, x, hy - 1.5 * r);
+      p.quadraticCurveTo(x + 1.0 * r, hy - 1.15 * r, x + 1.06 * r, hy - 0.15 * r);
+      p.closePath();
+    }, C.helmet);
+    line(c, (p) => { p.moveTo(x, hy - 1.45 * r); p.lineTo(x, hy - 0.3 * r); }, C.helmetD, 0.18 * r);
+    shape(c, rrect(x - r * 1.1, hy - r * 0.3, r * 2.2, r * 0.36, r * 0.15), C.helmetD);
+    shape(c, rrect(x - 0.08 * r, hy - 0.05 * r, 0.16 * r, 0.52 * r, 0.06 * r), C.helmetD, { lw: 0.25 });
+  } else if (h === "band") {
+    shape(c, (p) => {
+      p.arc(x, y - 0.05 * r, 1.04 * r, Math.PI * 1.02, Math.PI * 1.98);
+      p.closePath();
+    }, ch.hairC);
+    for (const [dx, a] of [[-0.25, -0.5], [0.05, -0.1], [0.3, 0.4]]) {
+      shape(c, (p) => { p.moveTo(x + (dx - 0.18) * r, y - 0.95 * r); p.quadraticCurveTo(x + (dx + a * 0.4) * r, y - 1.45 * r, x + (dx + a * 0.6) * r, y - 1.35 * r); p.quadraticCurveTo(x + (dx + 0.1) * r, y - 1.15 * r, x + (dx + 0.18) * r, y - 0.95 * r); p.closePath(); }, ch.hairC, { lw: 0.3 });
+    }
+    shape(c, rrect(x - 1.03 * r, y - 0.42 * r, 2.06 * r, 0.26 * r, 0.1 * r), ch.band, { lw: 0.3 });
+    const fl = Math.sin(t * 4 + ch.id) * 0.12 * r;
+    for (const k of [0, 1]) shape(c, (p) => { p.moveTo(x + 1.0 * r, y - 0.3 * r); p.lineTo(x + 1.55 * r, y - (0.05 + k * 0.4) * r + fl); p.lineTo(x + 1.45 * r, y - (0.25 + k * 0.4) * r + fl); p.closePath(); }, ch.band, { lw: 0.25 });
+  } else if (h === "hood") {
+    shape(c, (p) => {
+      p.moveTo(x - 1.12 * r, y + 0.3 * r);
+      p.bezierCurveTo(x - 1.3 * r, y - 1.4 * r, x + 1.3 * r, y - 1.4 * r, x + 1.12 * r, y + 0.3 * r);
+      p.quadraticCurveTo(x + 0.95 * r, y - 0.38 * r, x, y - 0.45 * r);
+      p.quadraticCurveTo(x - 0.95 * r, y - 0.38 * r, x - 1.12 * r, y + 0.3 * r);
+      p.closePath();
+    }, ch.hood);
+    line(c, (p) => { p.moveTo(x - 1.0 * r, y + 0.1 * r); p.quadraticCurveTo(x - 0.9 * r, y - 0.32 * r, x, y - 0.38 * r); p.quadraticCurveTo(x + 0.9 * r, y - 0.32 * r, x + 1.0 * r, y + 0.1 * r); }, shade(ch.hood, 0.75), 0.1 * r);
+  } else if (h === "fur") {
+    shape(c, (p) => {
+      p.moveTo(x - 0.95 * r, hy - 0.25 * r);
+      p.quadraticCurveTo(x - 0.95 * r, hy - 1.45 * r, x, hy - 1.45 * r);
+      p.quadraticCurveTo(x + 0.95 * r, hy - 1.45 * r, x + 0.95 * r, hy - 0.25 * r);
+      p.closePath();
+    }, "#c0504d");
+    line(c, (p) => { p.moveTo(x, hy - 1.4 * r); p.lineTo(x, hy - 0.4 * r); }, "#a03c3a", 0.1 * r);
+    for (let k = 0; k < 7; k++) shape(c, circle(x - 1.02 * r + k * 0.34 * r, hy - 0.2 * r + (k % 2) * 0.05 * r, 0.24 * r), "#8b6a4a", { lw: 0.25 });
+    shape(c, circle(x, hy - 1.5 * r, 0.2 * r), "#8b6a4a", { lw: 0.25 });
+  }
+}
+
+function frontHair(c, x, y, r, ch) {
+  if (!ch.female) return;
+  if (ch.hair === "braids") {
+    for (const sd of [-1, 1]) {
+      for (let k = 0; k < 5; k++) shape(c, ellipse(x + sd * (1.0 + (k % 2) * 0.06) * r, y + (0.55 + k * 0.28) * r, 0.17 * r, 0.18 * r), ch.hairC, { lw: 0.25 });
+      shape(c, circle(x + sd * 1.03 * r, y + 1.95 * r, 0.11 * r), ch.flower ? "#ff8fb1" : C.gold, { lw: 0.2 });
+    }
+  }
+  if (ch.hair === "pigtails") {
+    for (const sd of [-1, 1]) {
+      shape(c, ellipse(x + sd * 1.3 * r, y + 0.5 * r, 0.35 * r, 0.5 * r, sd * -0.3), ch.hairC, { lw: 0.3 });
+      shape(c, circle(x + sd * 1.08 * r, y + 0.15 * r, 0.12 * r), "#e75a68", { lw: 0.2 });
+    }
+  }
+  if (ch.flower) {
+    const fx = x + 0.75 * r, fy = y - 0.45 * r;
+    for (let k = 0; k < 5; k++) dot(c, fx + Math.cos(k * 1.256) * 0.17 * r, fy + Math.sin(k * 1.256) * 0.17 * r, 0.13 * r, "#ff8fb1");
+    dot(c, fx, fy, 0.09 * r, C.yellow);
+  }
+}
+
+function spyglass(c, x, y, r, ch) {
+  const ey = y + 0.32 * r, sx = x + 0.3 * r;
+  shape(c, rrect(sx, ey - 0.17 * r, 1.2 * r, 0.34 * r, 0.08 * r), C.goldD, { lw: 0.3 });
+  shape(c, rrect(sx + 1.1 * r, ey - 0.24 * r, 0.9 * r, 0.48 * r, 0.1 * r), C.woodD, { lw: 0.3 });
+  shape(c, rrect(sx + 1.95 * r, ey - 0.27 * r, 0.18 * r, 0.54 * r, 0.06 * r), C.gold, { lw: 0.3 });
+  dot(c, sx + 0.9 * r, ey + 0.2 * r, 0.24 * r, ch.skin);
 }
 
 function dragonHead(c, x, y, t, green = C.green) {
@@ -192,7 +664,7 @@ function drawBoat(c, cx, deckY, parts, t, opts = {}) {
   const mini = !!opts.mini;
   const custom = opts.custom || {};
   if (!parts.has("hull")) {
-    drawRaft(c, cx, deckY, t);
+    drawRaft(c, cx, deckY, t, custom);
     return;
   }
   const L = boatLength(parts, mini);
@@ -213,21 +685,18 @@ function drawBoat(c, cx, deckY, parts, t, opts = {}) {
     shape(c, rrect(mx - 0.7, mastTop, 1.4, mastH + 1, 0.5), C.woodD);
     if (parts.has("sail")) drawSail(c, mx, mastTop + 2.5, L, mastH, parts, t, mini, custom.sail || C.red);
     if (parts.has("lookout") && !mini) {
-      viking(c, mx, mastTop - 1.6, 0.6, t);
+      viking(c, mx, mastTop - 1.8, 0.7, t, { ch: crew(4, custom), item: "spyglass" });
       shape(c, rrect(mx - 2.4, mastTop - 0.4, 4.8, 2.4, 0.8), C.wood);
     }
     if (parts.has("raven")) flag(c, mx + 0.1, mastTop - (parts.has("lookout") && !mini ? 9 : 4), t, C.red);
   }
 
-  if (!parts.has("crew") && !mini) {
-    viking(c, x0 + L * 0.3, deckY - 2.6 + Math.sin(t * 3) * 0.35, 0.75, t);
-  }
-  if (parts.has("crew") && !mini) {
-    const n = parts.has("longship") ? 4 : 2;
-    for (let k = 0; k < n; k++) {
-      const vx = x0 + L * (0.22 + (0.56 * k) / Math.max(n - 1, 1));
-      viking(c, vx, deckY - 2.6 + Math.sin(t * 3 + k * 1.7) * 0.35, 0.75, t);
-    }
+  if (!mini) {
+    const team = boatCrew(parts);
+    team.forEach((id, k) => {
+      const vx = team.length === 1 ? x0 + L * 0.3 : x0 + L * (0.2 + (0.6 * k) / (team.length - 1));
+      standingViking(c, vx, deckY + 1.8 + Math.sin(t * 3 + k * 1.7) * 0.35, 0.85, t, { ch: crew(id, custom) });
+    });
   }
 
   // stern and prow
@@ -323,11 +792,11 @@ function drawSail(c, mx, top, L, mastH, parts, t, mini, stripe) {
   }
 }
 
-function drawRaft(c, cx, deckY, t) {
+function drawRaft(c, cx, deckY, t, custom) {
   for (let k = 0; k < 3; k++) shape(c, rrect(cx - 8, deckY + k * 1.6 - 1, 16, 1.8, 0.9), k % 2 ? C.wood : C.woodL, { lw: 0.4 });
   for (const x of [cx - 4.5, cx + 4.5]) thick(c, (p) => { p.moveTo(x, deckY - 1.2); p.lineTo(x, deckY + 4); }, C.yellow, 0.5);
   // a tiny viking waiting for the first lab
-  viking(c, cx, deckY - 3.6 + Math.sin(t * 2) * 0.2, 0.7, t);
+  standingViking(c, cx, deckY - 0.8 + Math.sin(t * 2) * 0.2, 0.62, t, { ch: crew(1, custom) });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -337,7 +806,7 @@ const KUBE_PARTS = ["hut", "door", "extension", "chimney", "barn", "palisade", "
 
 function drawHouse(c, cx, groundY, parts, t, custom = {}) {
   if (!parts.has("hut")) {
-    drawTent(c, cx, groundY, t);
+    drawTent(c, cx, groundY, t, custom);
     return;
   }
   const W = 18 + (parts.has("extension") ? 14 : 0);
@@ -347,7 +816,7 @@ function drawHouse(c, cx, groundY, parts, t, custom = {}) {
   const wallTop = groundY - wallH;
 
   if (parts.has("barn")) drawBarn(c, left - 12, groundY);
-  if (parts.has("tower")) drawTower(c, right + 9, groundY, t);
+  if (parts.has("tower")) drawTower(c, right + 9, groundY, t, custom);
 
   // walls
   shape(c, rrect(left, wallTop, W, wallH, 1), C.wood);
@@ -417,9 +886,13 @@ function drawHouse(c, cx, groundY, parts, t, custom = {}) {
     }
   }
   if (parts.has("banner")) flag(c, left + roofH * 0.55 + 2, ridgeY - 5, t + 0.5, C.blue);
-  standingViking(c, cx - 6, groundY, 0.62, t, { wave: parts.has("door"), tunic: C.green });
+  standingViking(c, cx - 6, groundY, 0.62, t, { wave: parts.has("door"), ch: crew(5, custom) });
+  if (parts.has("extension")) standingViking(c, cx + 8, groundY, 0.62, t, { ch: crew(3, custom) });
   if (parts.has("palisade")) drawPalisade(c, left - 6, right + 6, groundY + 5, parts.has("door") ? cx : null);
-  if (parts.has("well")) drawWell(c, cx + W * 0.25, groundY + 12);
+  if (parts.has("well")) {
+    drawWell(c, cx + W * 0.25, groundY + 12);
+    standingViking(c, cx + W * 0.25 + 5.5, groundY + 12.5, 0.62, t, { ch: crew(1, custom) });
+  }
 }
 
 // chicken walking left/right around baseX on the line y; s = size (chicks are small)
@@ -445,7 +918,7 @@ function chicken(c, baseX, y, range, speed, phase, t, s = 1) {
   c.restore();
 }
 
-function drawTent(c, cx, groundY, t) {
+function drawTent(c, cx, groundY, t, custom) {
   const tent = (p) => { p.moveTo(cx - 8, groundY); p.quadraticCurveTo(cx - 2, groundY - 6, cx, groundY - 9); p.quadraticCurveTo(cx + 2, groundY - 6, cx + 8, groundY); p.closePath(); };
   shape(c, tent, C.sail);
   c.save();
@@ -464,7 +937,7 @@ function drawTent(c, cx, groundY, t) {
   const f = 1 + Math.sin(t * 9) * 0.15;
   shape(c, (p) => { p.moveTo(fx - 1.6, groundY - 0.8); p.quadraticCurveTo(fx - 1.2, groundY - 3.5 * f, fx, groundY - 5 * f); p.quadraticCurveTo(fx + 1.2, groundY - 3.5 * f, fx + 1.6, groundY - 0.8); p.closePath(); }, "#ff9f43", { lw: 0.4 });
   shape(c, (p) => { p.moveTo(fx - 0.8, groundY - 0.8); p.quadraticCurveTo(fx, groundY - 3.2 * f, fx + 0.8, groundY - 0.8); p.closePath(); }, C.yellow, { stroke: false });
-  standingViking(c, cx - 12, groundY, 0.62, t, { tunic: C.green });
+  standingViking(c, cx - 12, groundY, 0.62, t, { ch: crew(5, custom) });
 }
 
 function drawBarn(c, left, groundY) {
@@ -478,12 +951,12 @@ function drawBarn(c, left, groundY) {
   }
 }
 
-function drawTower(c, x, groundY, t) {
+function drawTower(c, x, groundY, t, custom) {
   thick(c, (p) => { p.moveTo(x - 3, groundY); p.lineTo(x - 2.5, groundY - 15); }, C.woodD, 0.8);
   thick(c, (p) => { p.moveTo(x + 3, groundY); p.lineTo(x + 2.5, groundY - 15); }, C.woodD, 0.8);
   thick(c, (p) => { p.moveTo(x - 2.8, groundY - 3); p.lineTo(x + 2.7, groundY - 10); p.moveTo(x + 2.8, groundY - 3); p.lineTo(x - 2.7, groundY - 10); }, C.wood, 0.5);
   shape(c, rrect(x - 4, groundY - 16.5, 8, 2, 0.6), C.wood);
-  viking(c, x, groundY - 18.8, 0.55, t);
+  viking(c, x, groundY - 18.8, 0.55, t, { ch: crew(2, custom), item: null });
   shape(c, (p) => { p.moveTo(x - 4.5, groundY - 21); p.lineTo(x, groundY - 25.5); p.lineTo(x + 4.5, groundY - 21); p.closePath(); }, C.red);
   shape(c, circle(x + 2.4, groundY - 12.5, 1.5), C.red);
   shape(c, circle(x + 2.4, groundY - 12.5, 0.5), C.yellow, { lw: 0.3 });
@@ -676,4 +1149,4 @@ function drawVillage(c, W, H, parts, boatParts, t, custom = {}) {
   if (boatParts.has("hull")) drawBoat(c, jx - 16, cy + 3 + Math.sin(t * 1.5) * 0.4, boatParts, t, { mini: true, noFleet: true, custom });
 }
 
-window.Art = { drawHarbor, drawVillage, CONTAINER_PARTS, KUBE_PARTS };
+window.Art = { drawHarbor, drawVillage, standingViking, crew, sceneCrew, portrait, CONTAINER_PARTS, KUBE_PARTS };
