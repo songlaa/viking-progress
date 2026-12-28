@@ -48,6 +48,25 @@ function thick(c, path, color, width) {
   }
 }
 
+// shade darkens (f < 1) or lightens (f > 1) a #rrggbb color
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = (v) => Math.max(0, Math.min(255, Math.round(v * f)));
+  return `rgb(${ch(n >> 16)},${ch((n >> 8) & 255)},${ch(n & 255)})`;
+}
+
+// sign: small wooden board on a post with a name
+function sign(c, x, groundY, text) {
+  c.font = "bold 2.4px sans-serif";
+  const w = c.measureText(text).width + 2.4;
+  thick(c, (p) => { p.moveTo(x, groundY); p.lineTo(x, groundY - 4); }, C.woodD, 0.6);
+  shape(c, rrect(x - w / 2, groundY - 7.4, w, 3.6, 0.8), C.woodL);
+  c.fillStyle = C.ol;
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText(text, x, groundY - 5.5);
+}
+
 const circle = (x, y, r) => (c) => c.arc(x, y, r, 0, Math.PI * 2);
 const ellipse = (x, y, rx, ry, rot = 0) => (c) => c.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
 const rrect = (x, y, w, h, r) => (c) => c.roundRect(x, y, w, h, r);
@@ -68,6 +87,11 @@ function eyes(c, x, y, gap, r) {
 
 // ---------------------------------------------------------------------------------------------
 // characters
+
+// standing viking with the feet on groundY
+function standingViking(c, x, groundY, s, t, opts = {}) {
+  viking(c, x, groundY - 2.6 * s - 4.6 * s, s, t, { ...opts, body: true });
+}
 
 // viking: chibi head with a big horned helmet and a beard; (x, y) is the head center
 function viking(c, x, y, s, t, opts = {}) {
@@ -99,15 +123,15 @@ function viking(c, x, y, s, t, opts = {}) {
   dot(c, x + r * 0.72, y + r * 0.62, r * 0.22, C.blush);
 }
 
-function dragonHead(c, x, y, t) {
+function dragonHead(c, x, y, t, green = C.green) {
   // neck from (x, y) curving up and forward
   const hx = x + 3.2, hy = y - 8.5 + Math.sin(t * 2) * 0.3;
-  thick(c, (p) => { p.moveTo(x, y); p.quadraticCurveTo(x + 3.2, y - 3, hx - 0.6, hy + 1.2); }, C.green, 2.4);
+  thick(c, (p) => { p.moveTo(x, y); p.quadraticCurveTo(x + 3.2, y - 3, hx - 0.6, hy + 1.2); }, green, 2.4);
   for (const sd of [-0.7, 0.7]) {
     shape(c, (p) => { p.moveTo(hx + sd - 0.6, hy - 1.6); p.lineTo(hx + sd - 1.2, hy - 3.8); p.lineTo(hx + sd + 0.4, hy - 2); p.closePath(); }, C.yellow);
   }
-  shape(c, ellipse(hx + 2.4, hy + 0.6, 2.1, 1.45), C.green);
-  shape(c, ellipse(hx, hy, 2.6, 2.3), C.green);
+  shape(c, ellipse(hx + 2.4, hy + 0.6, 2.1, 1.45), green);
+  shape(c, ellipse(hx, hy, 2.6, 2.3), green);
   shape(c, circle(hx + 0.2, hy - 0.4, 1.05), "#fff", { lw: 0.35 });
   dot(c, hx + 0.45, hy - 0.35, 0.55, C.ol);
   dot(c, hx + 0.65, hy - 0.6, 0.2, "#fff");
@@ -166,6 +190,7 @@ function hullPath(x0, deckY, L, H) {
 
 function drawBoat(c, cx, deckY, parts, t, opts = {}) {
   const mini = !!opts.mini;
+  const custom = opts.custom || {};
   if (!parts.has("hull")) {
     drawRaft(c, cx, deckY, t);
     return;
@@ -180,13 +205,13 @@ function drawBoat(c, cx, deckY, parts, t, opts = {}) {
     c.save();
     c.translate(x0 - 14, deckY - 7);
     c.scale(0.7, 0.7);
-    drawBoat(c, 0, 0, new Set(["hull", "mast", "sail", "dragon", "shields"]), t + 1.3, { mini: true, noFleet: true });
+    drawBoat(c, 0, 0, new Set(["hull", "mast", "sail", "dragon", "shields"]), t + 1.3, { mini: true, noFleet: true, custom });
     c.restore();
   }
 
   if (parts.has("mast")) {
     shape(c, rrect(mx - 0.7, mastTop, 1.4, mastH + 1, 0.5), C.woodD);
-    if (parts.has("sail")) drawSail(c, mx, mastTop + 2.5, L, mastH, parts, t, mini);
+    if (parts.has("sail")) drawSail(c, mx, mastTop + 2.5, L, mastH, parts, t, mini, custom.sail || C.red);
     if (parts.has("lookout") && !mini) {
       viking(c, mx, mastTop - 1.6, 0.6, t);
       shape(c, rrect(mx - 2.4, mastTop - 0.4, 4.8, 2.4, 0.8), C.wood);
@@ -194,6 +219,9 @@ function drawBoat(c, cx, deckY, parts, t, opts = {}) {
     if (parts.has("raven")) flag(c, mx + 0.1, mastTop - (parts.has("lookout") && !mini ? 9 : 4), t, C.red);
   }
 
+  if (!parts.has("crew") && !mini) {
+    viking(c, x0 + L * 0.3, deckY - 2.6 + Math.sin(t * 3) * 0.35, 0.75, t);
+  }
   if (parts.has("crew") && !mini) {
     const n = parts.has("longship") ? 4 : 2;
     for (let k = 0; k < n; k++) {
@@ -204,8 +232,8 @@ function drawBoat(c, cx, deckY, parts, t, opts = {}) {
 
   // stern and prow
   if (parts.has("dragon")) {
-    curl(c, x0 + 0.6, deckY - 1.5, -1, C.green);
-    dragonHead(c, x1 - 0.6, deckY - 1.5, t);
+    curl(c, x0 + 0.6, deckY - 1.5, -1, custom.dragon || C.green);
+    dragonHead(c, x1 - 0.6, deckY - 1.5, t, custom.dragon || C.green);
   } else {
     curl(c, x0 + 0.6, deckY - 1.5, -1, C.wood);
     curl(c, x1 - 0.6, deckY - 1.5, 1, C.wood);
@@ -236,7 +264,9 @@ function drawBoat(c, cx, deckY, parts, t, opts = {}) {
 
   if (parts.has("shields")) {
     const r = mini ? 1.3 : 1.65;
-    const colors = parts.has("gold") ? [[C.gold, C.goldD]] : [[C.red, C.yellow], [C.blue, "#fff"], [C.green, C.yellow], [C.yellow, C.red]];
+    const colors = parts.has("gold") ? [[C.gold, C.goldD]]
+      : custom.shields ? [[custom.shields, "#fff"], [custom.shields, C.yellow]]
+        : [[C.red, C.yellow], [C.blue, "#fff"], [C.green, C.yellow], [C.yellow, C.red]];
     let k = 0;
     for (let sx = x0 + 3.5; sx <= x1 - 3.5; sx += r * 2.4) {
       const [a, b] = colors[k++ % colors.length];
@@ -265,7 +295,7 @@ function drawBoat(c, cx, deckY, parts, t, opts = {}) {
   }
 }
 
-function drawSail(c, mx, top, L, mastH, parts, t, mini) {
+function drawSail(c, mx, top, L, mastH, parts, t, mini, stripe) {
   const w = Math.max(9, Math.min(mini ? 11 : 27, L * 0.55));
   const h = Math.max(6, mastH - (mini ? 5 : 9));
   const left = mx - w / 2, right = mx + w / 2;
@@ -286,7 +316,7 @@ function drawSail(c, mx, top, L, mastH, parts, t, mini) {
     sp(c);
     c.clip();
     const sw = w / 7;
-    c.fillStyle = C.red;
+    c.fillStyle = stripe;
     for (let i = 0; i < 7; i += 2) c.fillRect(left + i * sw + sw * 0.5, top - 1, sw, h + 4);
     c.restore();
     shape(c, sp, null);
@@ -305,7 +335,7 @@ function drawRaft(c, cx, deckY, t) {
 
 const KUBE_PARTS = ["hut", "door", "extension", "chimney", "barn", "palisade", "tower", "well", "banner"];
 
-function drawHouse(c, cx, groundY, parts, t) {
+function drawHouse(c, cx, groundY, parts, t, custom = {}) {
   if (!parts.has("hut")) {
     drawTent(c, cx, groundY, t);
     return;
@@ -349,12 +379,13 @@ function drawHouse(c, cx, groundY, parts, t) {
     p.quadraticCurveTo(cx, ridgeY - 1, left + roofH * 0.55, ridgeY);
     p.closePath();
   };
-  shape(c, roof, C.thatch);
+  const thatch = custom.roof || C.thatch;
+  shape(c, roof, thatch);
   c.save();
   c.beginPath();
   roof(c);
   c.clip();
-  c.strokeStyle = C.thatchD;
+  c.strokeStyle = custom.roof ? shade(custom.roof, 0.8) : C.thatchD;
   c.lineWidth = 0.4;
   for (let y = ridgeY + 2; y < wallTop + 1; y += 2.2) {
     c.beginPath();
@@ -369,15 +400,26 @@ function drawHouse(c, cx, groundY, parts, t) {
     curl(c, right - roofH * 0.55, ridgeY + 0.3, 1, C.woodD, 0.5);
   }
   if (parts.has("chimney")) {
+    // stone chimney on the roof, the smoke rises from its top
+    shape(c, rrect(cx + 1.8, ridgeY - 2.8, 2.6, 4.2, 0.4), C.stone);
+    c.strokeStyle = C.stoneD;
+    c.lineWidth = 0.3;
+    for (const y of [ridgeY - 1.4, ridgeY]) {
+      c.beginPath();
+      c.moveTo(cx + 2, y);
+      c.lineTo(cx + 4.2, y);
+      c.stroke();
+    }
+    shape(c, rrect(cx + 1.4, ridgeY - 3.4, 3.4, 1, 0.4), C.stoneD);
     for (let k = 0; k < 4; k++) {
       const p = (t * 2.5 + k * 3) % 12;
-      dot(c, cx + 3 + Math.sin(t + k) * 0.8 + p * 0.3, ridgeY - 1 - p, 0.8 + p * 0.12, `rgba(255,255,255,${0.9 - p / 14})`);
+      dot(c, cx + 3.1 + Math.sin(t + k) * 0.8 + p * 0.3, ridgeY - 4.4 - p, 0.8 + p * 0.12, `rgba(255,255,255,${0.9 - p / 14})`);
     }
   }
   if (parts.has("banner")) flag(c, left + roofH * 0.55 + 2, ridgeY - 5, t + 0.5, C.blue);
+  standingViking(c, cx - 6, groundY, 0.62, t, { wave: parts.has("door"), tunic: C.green });
   if (parts.has("palisade")) drawPalisade(c, left - 6, right + 6, groundY + 5, parts.has("door") ? cx : null);
-  if (parts.has("well")) drawWell(c, left - 8, groundY + 6.5);
-  if (parts.has("door")) viking(c, cx - 6, groundY - 7.2 + Math.sin(t * 3) * 0.2, 0.62, t, { body: true, wave: true, tunic: C.blue });
+  if (parts.has("well")) drawWell(c, cx + W * 0.25, groundY + 12);
 }
 
 function drawTent(c, cx, groundY, t) {
@@ -399,7 +441,7 @@ function drawTent(c, cx, groundY, t) {
   const f = 1 + Math.sin(t * 9) * 0.15;
   shape(c, (p) => { p.moveTo(fx - 1.6, groundY - 0.8); p.quadraticCurveTo(fx - 1.2, groundY - 3.5 * f, fx, groundY - 5 * f); p.quadraticCurveTo(fx + 1.2, groundY - 3.5 * f, fx + 1.6, groundY - 0.8); p.closePath(); }, "#ff9f43", { lw: 0.4 });
   shape(c, (p) => { p.moveTo(fx - 0.8, groundY - 0.8); p.quadraticCurveTo(fx, groundY - 3.2 * f, fx + 0.8, groundY - 0.8); p.closePath(); }, C.yellow, { stroke: false });
-  viking(c, cx - 12, groundY - 7.2, 0.62, t, { body: true, tunic: C.green });
+  standingViking(c, cx - 12, groundY, 0.62, t, { tunic: C.green });
 }
 
 function drawBarn(c, left, groundY) {
@@ -418,7 +460,7 @@ function drawTower(c, x, groundY, t) {
   thick(c, (p) => { p.moveTo(x + 3, groundY); p.lineTo(x + 2.5, groundY - 15); }, C.woodD, 0.8);
   thick(c, (p) => { p.moveTo(x - 2.8, groundY - 3); p.lineTo(x + 2.7, groundY - 10); p.moveTo(x + 2.8, groundY - 3); p.lineTo(x - 2.7, groundY - 10); }, C.wood, 0.5);
   shape(c, rrect(x - 4, groundY - 16.5, 8, 2, 0.6), C.wood);
-  viking(c, x, groundY - 19.2 + Math.sin(t * 2.5) * 0.2, 0.55, t);
+  viking(c, x, groundY - 18.8, 0.55, t);
   shape(c, (p) => { p.moveTo(x - 4.5, groundY - 21); p.lineTo(x, groundY - 25.5); p.lineTo(x + 4.5, groundY - 21); p.closePath(); }, C.red);
   shape(c, circle(x + 2.4, groundY - 12.5, 1.5), C.red);
   shape(c, circle(x + 2.4, groundY - 12.5, 0.5), C.yellow, { lw: 0.3 });
@@ -534,15 +576,16 @@ function pier(c, x0, x1, y) {
   shape(c, rrect(x0 - 1, y, x1 - x0 + 1, 2, 0.8), C.wood);
 }
 
-function drawHarbor(c, W, H, parts, t) {
+function drawHarbor(c, W, H, parts, t, custom = {}) {
   const horizon = H * 0.5;
   sky(c, W, horizon, t);
   mountains(c, W, horizon);
   sea(c, W, horizon, H, t);
   const deckY = H * 0.72 + Math.sin(t * 1.5) * 0.5;
   pier(c, 0, W * 0.12, H * 0.7);
+  if (custom.boat && parts.has("hull")) sign(c, W * 0.07, H * 0.7, custom.boat);
   const cx = W * (parts.has("fleet") ? 0.6 : 0.55);
-  drawBoat(c, cx, deckY, parts, t, { mini: W < 110 });
+  drawBoat(c, cx, deckY, parts, t, { mini: W < 110, custom });
   frontWater(c, W, H * 0.72 + (parts.has("longship") ? 5.5 : 4.5), H, t);
 }
 
@@ -575,7 +618,7 @@ function pine(c, x, y, s) {
   }
 }
 
-function drawVillage(c, W, H, parts, boatParts, t) {
+function drawVillage(c, W, H, parts, boatParts, t, custom = {}) {
   const horizon = H * 0.32;
   sky(c, W, horizon, t);
   mountains(c, W, horizon);
@@ -584,13 +627,20 @@ function drawVillage(c, W, H, parts, boatParts, t) {
   island(c, cx, cy, rx, ry);
   for (const [dx, dy] of [[-0.78, -0.12], [-0.58, -0.45], [0.8, -0.18], [0.6, -0.5]]) pine(c, cx + dx * rx, cy + dy * ry, 0.9);
   const groundY = cy + ry * 0.05;
-  if (parts.has("door")) for (let y = groundY + 2; y < cy + ry - 1; y += 2.2) shape(c, ellipse(cx + Math.sin(y) * 0.6, y, 1, 0.6), C.sandD, { lw: 0.3 });
-  drawHouse(c, cx, groundY, parts, t);
-  if (boatParts.has("hull")) {
-    const jx = cx - rx - 2;
-    pier(c, jx - 6, jx + 6, cy + 1);
-    drawBoat(c, jx - 16, cy + 3 + Math.sin(t * 1.5) * 0.4, boatParts, t, { mini: true, noFleet: true });
+  const jx = cx - rx - 2, jy = cy + 1;
+  const hasJetty = parts.has("door") || boatParts.has("hull");
+  if (parts.has("door")) {
+    // stepping stones from the jetty, in front of the palisade and through its gap to the door
+    const P = [[jx + 6, jy + 1], [cx - rx * 0.45, groundY + 11], [cx, groundY + 10], [cx, groundY + 0.8]];
+    const at = (u, i) => (1 - u) ** 3 * P[0][i] + 3 * (1 - u) ** 2 * u * P[1][i] + 3 * (1 - u) * u ** 2 * P[2][i] + u ** 3 * P[3][i];
+    for (let k = 0; k <= 22; k++) {
+      const u = k / 22;
+      shape(c, ellipse(at(u, 0), at(u, 1), 1.05, 0.65), C.sandD, { lw: 0.3 });
+    }
   }
+  drawHouse(c, cx, groundY, parts, t, custom);
+  if (hasJetty) pier(c, jx - 6, jx + 6, jy);
+  if (boatParts.has("hull")) drawBoat(c, jx - 16, cy + 3 + Math.sin(t * 1.5) * 0.4, boatParts, t, { mini: true, noFleet: true, custom });
 }
 
 window.Art = { drawHarbor, drawVillage, CONTAINER_PARTS, KUBE_PARTS };

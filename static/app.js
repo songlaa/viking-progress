@@ -29,6 +29,10 @@ function partsOf(progress, tr) {
   return parts;
 }
 
+function displayName(p) {
+  return (p.custom && p.custom.player) || p.name || p.user;
+}
+
 function rank(v, n) {
   let title = "";
   for (const [min, t] of RANKS[v]) if (n >= min) title = t;
@@ -55,8 +59,9 @@ function sceneCanvas(w, h, draw) {
 
 function drawScene(v, w, h, progress) {
   return (ctx, t) => {
-    if (v === "harbor") Art.drawHarbor(ctx, w, h, partsOf(progress, "container"), t);
-    else Art.drawVillage(ctx, w, h, partsOf(progress, "kubernetes"), partsOf(progress, "container"), t);
+    const custom = progress.custom || {};
+    if (v === "harbor") Art.drawHarbor(ctx, w, h, partsOf(progress, "container"), t, custom);
+    else Art.drawVillage(ctx, w, h, partsOf(progress, "kubernetes"), partsOf(progress, "container"), t, custom);
   };
 }
 
@@ -78,7 +83,8 @@ function renderTrainee(p) {
   return el("div", { class: "trainee" },
     el("div", { class: "scene" }, sceneCanvas(160, 90, drawScene(view, 160, 90, p))),
     el("div", { class: "box" },
-      el("h2", {}, `${title} \u00B7 ${p.name || p.user}`),
+      el("h2", {}, `${title} \u00B7 ${displayName(p)}`),
+      p.custom && p.custom.boat && view === "harbor" ? el("div", {}, `\u26F5 ${p.custom.boat}`) : null,
       el("div", { class: "rank" }, rank(view, done)),
       el("div", {}, `${done} of ${list.length} milestones`),
       el("div", { class: "bar" }, el("div", { style: `width:${(100 * done) / list.length}%` })),
@@ -102,7 +108,7 @@ function renderTeacher() {
       el("a", { href: link, target: "_blank", rel: "noopener", title: "open the trainee view" },
         sceneCanvas(112, 63, drawScene(view, 112, 63, p)),
         el("div", { class: "label" },
-          el("span", { class: "who" }, p.name || p.user, el("small", {}, `${p.user} \u00B7 ${rank(view, done)}`)),
+          el("span", { class: "who" }, displayName(p), el("small", {}, `${p.user} \u00B7 ${rank(view, done)}`)),
           el("span", {}, `${done}/${list.length}`))),
       p.error ? el("div", { class: "err" }, p.error) : null);
   });

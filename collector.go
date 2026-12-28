@@ -29,6 +29,7 @@ type Progress struct {
 	User    string          `json:"user"`
 	Name    string          `json:"name"`
 	Done    map[string]bool `json:"done"`
+	Custom  *Custom         `json:"custom,omitempty"`
 	Updated time.Time       `json:"updated"`
 	Error   string          `json:"error,omitempty"`
 }
@@ -57,6 +58,18 @@ func (s *store) merge(user string, done []string, errMsg string) {
 	}
 	p.Updated = time.Now()
 	p.Error = errMsg
+}
+
+// setCustom stores the latest choice of the trainee (nil keeps the previous one)
+func (s *store) setCustom(user string, c *Custom) {
+	if c == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if p, ok := s.progress[user]; ok {
+		p.Custom = c
+	}
 }
 
 func (s *store) setNames(names map[string]string) {
@@ -91,6 +104,10 @@ func (s *store) all() []Progress {
 func copyProgress(p *Progress) Progress {
 	c := *p
 	c.Done = map[string]bool{}
+	if p.Custom != nil {
+		cc := *p.Custom
+		c.Custom = &cc
+	}
 	for k, v := range p.Done {
 		c.Done[k] = v
 	}
@@ -228,6 +245,9 @@ func (c *collector) collectUser(ctx context.Context, pod corev1.Pod) {
 		done = append(done, evaluateKube(facts)...)
 	}
 	c.store.merge(user, done, strings.Join(errs, "; "))
+	if cm, err := c.cs.CoreV1().ConfigMaps(user).Get(ctx, customConfigMap, metav1.GetOptions{}); err == nil {
+		c.store.setCustom(user, parseCustom(cm.Data))
+	}
 }
 
 func hasContainer(pod corev1.Pod, name string) bool {
@@ -387,6 +407,8 @@ func demo(s *store, trainees int) {
 					level[u]++
 				}
 			}
+			s.setCustom("user12", parseCustom(map[string]string{"player": "Ivar the Boneless", "boat": "Sea Dragon", "sail": "blue", "dragon": "purple", "roof": "orange"}))
+			s.setCustom("user9", parseCustom(map[string]string{"boat": "Wave Rider", "sail": "green", "shields": "gold", "roof": "red"}))
 			nm := map[string]string{}
 			for i := 1; i <= trainees; i++ {
 				nm[fmt.Sprintf("user%d", i)] = names[(i-1)%len(names)]
