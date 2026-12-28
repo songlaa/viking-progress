@@ -140,3 +140,11 @@ func TestParseCustom(t *testing.T) {
 		t.Fatal("empty config must be nil")
 	}
 }
+
+func TestTraineeTokenMatchesOpenSSL(t *testing.T) {
+	linkSecret = []byte("secret")
+	// printf user2 | openssl dgst -sha256 -hmac secret (used by the welcome app and create-user-info.sh)
+	if got := traineeToken("user2"); got != "a44177c841bef1682bb5" {
+		t.Fatalf("got %s", got)
+	}
+}
