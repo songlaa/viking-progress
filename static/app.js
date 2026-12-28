@@ -46,16 +46,17 @@ function el(tag, attrs = {}, ...children) {
   return e;
 }
 
+// scenes are drawn in scene units (w x h) and scaled to the displayed size of the canvas
 function sceneCanvas(w, h, draw) {
-  const canvas = el("canvas", { width: w, height: h });
-  scenes.push({ canvas, draw });
+  const canvas = el("canvas", { width: w * 4, height: h * 4, style: `aspect-ratio:${w}/${h}` });
+  scenes.push({ canvas, draw, w, h });
   return canvas;
 }
 
 function drawScene(v, w, h, progress) {
   return (ctx, t) => {
-    if (v === "harbor") Pixel.drawHarbor(ctx, w, h, partsOf(progress, "container"), t);
-    else Pixel.drawVillage(ctx, w, h, partsOf(progress, "kubernetes"), partsOf(progress, "container"), t);
+    if (v === "harbor") Art.drawHarbor(ctx, w, h, partsOf(progress, "container"), t);
+    else Art.drawVillage(ctx, w, h, partsOf(progress, "kubernetes"), partsOf(progress, "container"), t);
   };
 }
 
@@ -99,7 +100,7 @@ function renderTeacher() {
     const link = (data.links && data.links[p.user]) ? data.links[p.user] + `&view=${view}` : "#";
     return el("div", { class: "box tile" },
       el("a", { href: link, target: "_blank", rel: "noopener", title: "open the trainee view" },
-        sceneCanvas(128, 72, drawScene(view, 128, 72, p)),
+        sceneCanvas(112, 63, drawScene(view, 112, 63, p)),
         el("div", { class: "label" },
           el("span", { class: "who" }, p.name || p.user, el("small", {}, `${p.user} \u00B7 ${rank(view, done)}`)),
           el("span", {}, `${done}/${list.length}`))),
@@ -153,11 +154,19 @@ async function load() {
 function animate(ms) {
   const t = ms / 1000;
   for (const s of scenes) {
+    const k = Math.max(1, (s.canvas.clientWidth * (window.devicePixelRatio || 1)) / s.w);
+    const width = Math.round(s.w * k), height = Math.round(s.h * k);
+    if (s.canvas.width !== width || s.canvas.height !== height) {
+      s.canvas.width = width;
+      s.canvas.height = height;
+    }
     const ctx = s.canvas.getContext("2d");
-    ctx.clearRect(0, 0, s.canvas.width, s.canvas.height);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    ctx.setTransform(width / s.w, 0, 0, height / s.h, 0, 0);
     s.draw(ctx, t);
   }
-  setTimeout(() => requestAnimationFrame(animate), 110); // retro frame rate
+  setTimeout(() => requestAnimationFrame(animate), 50);
 }
 
 document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => {
