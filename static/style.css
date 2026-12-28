@@ -74,6 +74,9 @@ ul.labs li .part { display: block; font-size: 0.8rem; }
 }
 .hidden { display: none; }
 
+.login { max-width: 420px; display: flex; flex-direction: column; gap: 0.8rem; }
+.login p { margin: 0; color: var(--muted); }
+.login input { font: inherit; padding: 0.5rem; border: 3px solid var(--text); background: var(--bg); color: var(--text); }
 footer { text-align: center; padding: 0 1rem 2rem; color: var(--muted); font-size: 0.85rem; }
 footer a { color: var(--accent); }
 

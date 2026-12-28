@@ -143,11 +143,10 @@ func main() {
 		w.Header().Set("Cache-Control", "no-cache")
 		files.ServeHTTP(w, r)
 	})
+	// the page asks for the token if the API rejects the request
 	mux.HandleFunc("/teacher", func(w http.ResponseWriter, r *http.Request) {
-		if !isTeacher(w, r) {
-			http.Error(w, "unauthorized: open /teacher?token=<teacher token>", http.StatusUnauthorized)
-			return
-		}
+		isTeacher(w, r) // stores a valid ?token= as cookie
+		w.Header().Set("Cache-Control", "no-cache")
 		http.ServeFile(w, r, "./static/index.html")
 	})
 	mux.Handle("/", static)

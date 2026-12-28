@@ -147,8 +147,18 @@ async function load() {
   const q = isTeacherPage && !hasLink ? "" : `?u=${encodeURIComponent(params.get("u") || "")}&t=${encodeURIComponent(params.get("t") || "")}`;
   const res = await fetch("/api/progress" + q, { credentials: "same-origin" });
   if (!res.ok) {
-    document.getElementById("app").replaceChildren(el("p", { class: "box" },
-      "Please open your personal link from the welcome page."));
+    if (isTeacherPage && !hasLink) {
+      const input = el("input", { type: "password", name: "token", placeholder: "Teacher token", autocomplete: "current-password", required: "" });
+      document.getElementById("app").replaceChildren(el("form", { class: "box login", method: "GET", action: "/teacher" },
+        el("h2", {}, "Teacher overview"),
+        el("p", {}, "Enter the teacher token from teacher.md."),
+        input,
+        el("button", { type: "submit", class: "tab" }, "Open")));
+      input.focus();
+    } else {
+      document.getElementById("app").replaceChildren(el("p", { class: "box" },
+        "Please open your personal link from the welcome page."));
+    }
     return false;
   }
   data = await res.json();
