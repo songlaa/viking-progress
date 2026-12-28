@@ -1,0 +1,172 @@
+// songlaa viking progress: trainee view (own boat and house) and teacher overview.
+"use strict";
+
+const PART_LABELS = {
+  hull: "Hull", oars: "Oars", mast: "Mast", sail: "Sail", dragon: "Dragon head", shields: "Shields",
+  longship: "Longship", crew: "Crew", stripes: "Striped sail", raven: "Raven banner",
+  lookout: "Lookout", fleet: "Second ship", gold: "Golden trim",
+  hut: "Hut", door: "Door and path", extension: "Longhouse", chimney: "Hearth fire",
+  barn: "Storehouse", palisade: "Palisade", tower: "Watchtower", well: "Well", banner: "Banner",
+};
+
+const RANKS = {
+  harbor: [[0, "Landlubber"], [1, "Deckhand"], [4, "Shipwright"], [8, "Sea jarl"], [13, "Sea king"]],
+  village: [[0, "Wanderer"], [1, "Settler"], [3, "Farmer"], [6, "Chieftain"], [9, "Jarl of the isles"]],
+};
+
+const params = new URLSearchParams(location.search);
+const isTeacherPage = location.pathname === "/teacher";
+const hasLink = params.has("u") && params.has("t");
+let view = params.get("view") || localStorage.getItem("viking-view") || "harbor";
+let data = null;
+const scenes = []; // {canvas, draw(ctx, t)}
+
+function training(v) { return v === "harbor" ? "container" : "kubernetes"; }
+
+function partsOf(progress, tr) {
+  const parts = new Set();
+  for (const c of data.checks) if (c.training === tr && progress.done[c.id]) parts.add(c.part);
+  return parts;
+}
+
+function rank(v, n) {
+  let title = "";
+  for (const [min, t] of RANKS[v]) if (n >= min) title = t;
+  return title;
+}
+
+function el(tag, attrs = {}, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v;
+    else if (k === "style") e.style.cssText = v;
+    else e.setAttribute(k, v);
+  }
+  for (const ch of children) if (ch !== null && ch !== undefined) e.append(ch);
+  return e;
+}
+
+function sceneCanvas(w, h, draw) {
+  const canvas = el("canvas", { width: w, height: h });
+  scenes.push({ canvas, draw });
+  return canvas;
+}
+
+function drawScene(v, w, h, progress) {
+  return (ctx, t) => {
+    if (v === "harbor") Pixel.drawHarbor(ctx, w, h, partsOf(progress, "container"), t);
+    else Pixel.drawVillage(ctx, w, h, partsOf(progress, "kubernetes"), partsOf(progress, "container"), t);
+  };
+}
+
+function renderTrainee(p) {
+  const tr = training(view);
+  const list = data.checks.filter((c) => c.training === tr);
+  const done = list.filter((c) => p.done[c.id]).length;
+  const next = list.find((c) => !p.done[c.id]);
+  const items = list.map((c) => {
+    const isDone = !!p.done[c.id];
+    const cls = isDone ? "done" : c === next ? "next" : "";
+    return el("li", { class: cls },
+      el("span", { class: "mark" }, isDone ? "\u2714" : c === next ? "\u25B6" : "\u00B7"),
+      el("span", {}, c.lab,
+        el("span", { class: "part" }, "\u2192 " + PART_LABELS[c.part]),
+        !isDone && c === next ? el("span", { class: "hint" }, "Next: " + c.hint) : null));
+  });
+  const title = view === "harbor" ? "Your boat" : "Your house";
+  return el("div", { class: "trainee" },
+    el("div", { class: "scene" }, sceneCanvas(160, 90, drawScene(view, 160, 90, p))),
+    el("div", { class: "box" },
+      el("h2", {}, `${title} \u00B7 ${p.name || p.user}`),
+      el("div", { class: "rank" }, rank(view, done)),
+      el("div", {}, `${done} of ${list.length} milestones`),
+      el("div", { class: "bar" }, el("div", { style: `width:${(100 * done) / list.length}%` })),
+      el("ul", { class: "labs" }, ...items)));
+}
+
+function renderTeacher() {
+  const tr = training(view);
+  const list = data.checks.filter((c) => c.training === tr);
+  const n = data.trainees.length;
+  const summary = el("div", { class: "summary" }, ...list.map((c) => {
+    const count = data.trainees.filter((p) => p.done[c.id]).length;
+    return el("div", { class: "row" },
+      el("span", {}, c.lab), el("span", { style: "text-align:right" }, `${count}/${n}`),
+      el("div", { class: "mini" }, el("div", { style: `width:${n ? (100 * count) / n : 0}%` })));
+  }));
+  const tiles = data.trainees.map((p) => {
+    const done = list.filter((c) => p.done[c.id]).length;
+    const link = (data.links && data.links[p.user]) ? data.links[p.user] + `&view=${view}` : "#";
+    return el("div", { class: "box tile" },
+      el("a", { href: link, target: "_blank", rel: "noopener", title: "open the trainee view" },
+        sceneCanvas(128, 72, drawScene(view, 128, 72, p)),
+        el("div", { class: "label" },
+          el("span", { class: "who" }, p.name || p.user, el("small", {}, `${p.user} \u00B7 ${rank(view, done)}`)),
+          el("span", {}, `${done}/${list.length}`))),
+      p.error ? el("div", { class: "err" }, p.error) : null);
+  });
+  return el("div", {},
+    el("div", { class: "box" }, el("h2", {}, `${view === "harbor" ? "Harbor" : "Village"} \u00B7 ${n} trainees`), summary),
+    n ? el("div", { class: "grid" }, ...tiles) : el("p", {}, "No trainees found yet."));
+}
+
+function render() {
+  scenes.length = 0;
+  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+  const app = document.getElementById("app");
+  app.replaceChildren(data.teacher ? renderTeacher() : renderTrainee(data.trainees[0]));
+}
+
+// celebrate parts that appeared since the last visit
+function celebrate(p) {
+  const key = `viking-parts-${p.user}`;
+  const seen = new Set(JSON.parse(localStorage.getItem(key) || "[]"));
+  const now = data.checks.filter((c) => p.done[c.id]).map((c) => c.part);
+  const fresh = now.filter((x) => !seen.has(x));
+  localStorage.setItem(key, JSON.stringify(now));
+  if (seen.size === 0 && now.length > 0 && !localStorage.getItem(key + "-init")) {
+    localStorage.setItem(key + "-init", "1");
+    return;
+  }
+  if (fresh.length) {
+    const toast = document.getElementById("toast");
+    toast.textContent = "\u2728 New: " + fresh.map((x) => PART_LABELS[x]).join(", ") + "!";
+    toast.classList.remove("hidden");
+    setTimeout(() => toast.classList.add("hidden"), 6000);
+  }
+}
+
+async function load() {
+  const q = isTeacherPage && !hasLink ? "" : `?u=${encodeURIComponent(params.get("u") || "")}&t=${encodeURIComponent(params.get("t") || "")}`;
+  const res = await fetch("/api/progress" + q, { credentials: "same-origin" });
+  if (!res.ok) {
+    document.getElementById("app").replaceChildren(el("p", { class: "box" },
+      "Please open your personal link from the welcome page."));
+    return false;
+  }
+  data = await res.json();
+  if (!data.teacher && data.trainees[0]) celebrate(data.trainees[0]);
+  render();
+  return true;
+}
+
+function animate(ms) {
+  const t = ms / 1000;
+  for (const s of scenes) {
+    const ctx = s.canvas.getContext("2d");
+    ctx.clearRect(0, 0, s.canvas.width, s.canvas.height);
+    s.draw(ctx, t);
+  }
+  setTimeout(() => requestAnimationFrame(animate), 110); // retro frame rate
+}
+
+document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => {
+  view = b.dataset.view;
+  localStorage.setItem("viking-view", view);
+  if (data) render();
+}));
+
+load().then((ok) => {
+  if (ok) setInterval(load, 20000);
+  requestAnimationFrame(animate);
+});
