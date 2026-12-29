@@ -888,11 +888,6 @@ function drawHouse(c, cx, groundY, parts, t, custom = {}) {
   if (parts.has("banner")) flag(c, left + roofH * 0.55 + 2, ridgeY - 5, t + 0.5, C.blue);
   standingViking(c, cx - 6, groundY, 0.62, t, { wave: parts.has("door"), ch: crew(5, custom) });
   if (parts.has("extension")) standingViking(c, cx + 8, groundY, 0.62, t, { ch: crew(3, custom) });
-  if (parts.has("palisade")) drawPalisade(c, left - 6, right + 6, groundY + 5, parts.has("door") ? cx : null);
-  if (parts.has("well")) {
-    drawWell(c, cx + W * 0.25, groundY + 12);
-    standingViking(c, cx + W * 0.25 + 5.5, groundY + 12.5, 0.62, t, { ch: crew(1, custom) });
-  }
 }
 
 // chicken walking left/right around baseX on the line y; s = size (chicks are small)
@@ -1134,17 +1129,32 @@ function drawVillage(c, W, H, parts, boatParts, t, custom = {}) {
       shape(c, ellipse(at(u, 0), at(u, 1), 1.05, 0.65), C.sandD, { lw: 0.3 });
     }
   }
-  drawHouse(c, cx, groundY, parts, t, custom);
+  // Sort by ground/feet position, not sprite height or entity type. Keep foreground
+  // props separate from the house so chickens can pass behind them and the villagers.
+  const layers = [[groundY, () => drawHouse(c, cx, groundY, parts, t, custom)]];
+  const houseW = 18 + (parts.has("extension") ? 14 : 0);
+  if (parts.has("hut") && parts.has("palisade")) {
+    layers.push([groundY + 5, () => drawPalisade(c, cx - houseW / 2 - 6, cx + houseW / 2 + 6, groundY + 5, parts.has("door") ? cx : null)]);
+  }
+  if (parts.has("hut") && parts.has("well")) {
+    layers.push([groundY + 12, () => drawWell(c, cx + houseW * 0.25, groundY + 12)]);
+    layers.push([groundY + 12.5, () => standingViking(c, cx + houseW * 0.25 + 5.5, groundY + 12.5, 0.62, t, { ch: crew(1, custom) })]);
+  }
+  const addChicken = (x, y, range, speed, phase, s = 1) => {
+    layers.push([y, () => chicken(c, x, y, range, speed, phase, t, s)]);
+  };
   // chickens bring life to the village as it grows
-  if (parts.has("door")) chicken(c, cx + 10, groundY + 9, 5, 0.5, 0, t);
+  if (parts.has("door")) addChicken(cx + 10, groundY + 9, 5, 0.5, 0);
   if (parts.has("barn")) {
-    chicken(c, cx - 20, groundY + 9, 4, 0.7, 1.5, t);
-    chicken(c, cx - 12, groundY + 13, 6, 0.4, 3, t);
+    addChicken(cx - 20, groundY + 9, 4, 0.7, 1.5);
+    addChicken(cx - 12, groundY + 13, 6, 0.4, 3);
   }
   if (parts.has("well")) {
-    chicken(c, cx + 20, groundY + 15, 7, 0.45, 2, t);
-    for (let k = 1; k <= 3; k++) chicken(c, cx + 20, groundY + 15.4, 7, 0.45, 2 - k * 0.42, t, 0.55);
+    addChicken(cx + 20, groundY + 15, 7, 0.45, 2);
+    for (let k = 1; k <= 3; k++) addChicken(cx + 20, groundY + 15.4, 7, 0.45, 2 - k * 0.42, 0.55);
   }
+  layers.sort((a, b) => a[0] - b[0]);
+  for (const [, draw] of layers) draw();
   if (hasJetty) pier(c, jx - 6, jx + 6, jy);
   if (boatParts.has("hull")) drawBoat(c, jx - 16, cy + 3 + Math.sin(t * 1.5) * 0.4, boatParts, t, { mini: true, noFleet: true, custom });
 }

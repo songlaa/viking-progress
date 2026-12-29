@@ -1,0 +1,100 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Village depth regression</title>
+<style>canvas { width: 640px; max-width: 100%; } pre { white-space: pre-wrap; }</style>
+<h1>Village depth regression</h1>
+<pre id="result">Running…</pre>
+<script src="../static/art.js"></script>
+<script>
+"use strict";
+
+const assert = (ok, message) => { if (!ok) throw new Error(message); };
+const originals = { drawHouse, drawPalisade, drawWell, standingViking, chicken };
+let calls = [];
+drawHouse = (...args) => { calls.push(["house", args[2]]); return originals.drawHouse(...args); };
+drawPalisade = (...args) => { calls.push(["palisade", args[3]]); return originals.drawPalisade(...args); };
+drawWell = (...args) => { calls.push(["well", args[2]]); return originals.drawWell(...args); };
+standingViking = (...args) => { calls.push(["viking", args[2]]); return originals.standingViking(...args); };
+chicken = (...args) => { calls.push(["chicken", args[2]]); return originals.chicken(...args); };
+
+try {
+  let cases = 0;
+  for (const [w, h] of [[160, 90], [112, 63]]) {
+    for (let n = 0; n <= KUBE_PARTS.length; n++) {
+      for (const t of [0, 1.5, 4, 9]) {
+        const canvas = document.createElement("canvas");
+        canvas.width = w * 4;
+        canvas.height = h * 4;
+        const c = canvas.getContext("2d");
+        c.scale(4, 4);
+        calls = [];
+        Art.drawVillage(c, w, h, new Set(KUBE_PARTS.slice(0, n)), new Set(), t);
+        for (let i = 1; i < calls.length; i++) {
+          assert(calls[i - 1][1] <= calls[i][1], `Depth inversion: ${JSON.stringify(calls)} (${w}, ${n}, ${t})`);
+        }
+        if (n >= 8) {
+          const groundY = h * 0.66 + h * 0.3 * 0.05;
+          const index = (name, offset) => calls.findIndex(([kind, y]) => kind === name && Math.abs(y - groundY - offset) < 1e-8);
+          assert(index("chicken", 9) < index("well", 12), "Rear chicken must be behind well");
+          assert(index("chicken", 9) < index("viking", 12.5), "Rear chicken must be behind villager");
+          assert(index("chicken", 15) > index("viking", 12.5), "Foreground hen must be in front of villager");
+          assert(index("chicken", 15.4) > index("chicken", 15), "Chicks must be in front of hen");
+          assert(index("palisade", 5) < index("chicken", 9), "Chickens must remain in front of palisade");
+        }
+        cases++;
+      }
+    }
+  }
+  // Compare actual scene pixels at natural crossings with both possible paint orders.
+  // Opaque overlap pixels exclude antialiased edges and the underlying scenery.
+  const crossings = [];
+  for (const [label, t, front] of [["behind", 1.5, false], ["in front", 6, true]]) {
+    const make = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 640;
+      canvas.height = 360;
+      canvas.getContext("2d").scale(4, 4);
+      return canvas;
+    };
+    const scene = make(), expected = make(), reversed = make(), villagerMask = make();
+    const groundY = 90 * 0.66 + 90 * 0.3 * 0.05;
+    const bird = (c) => front
+      ? originals.chicken(c, 116, groundY + 15, 7, 0.45, 2, t)
+      : originals.chicken(c, 106, groundY + 9, 5, 0.5, 0, t);
+    const villager = (c) => originals.standingViking(c, 109.5, groundY + 12.5, 0.62, t, { ch: Art.crew(1) });
+    const well = (c) => originals.drawWell(c, 104, groundY + 12);
+    villager(villagerMask.getContext("2d"));
+    const ordered = front ? [well, villager, bird] : [bird, well, villager];
+    const inverted = front ? [well, bird, villager] : [well, villager, bird];
+    for (const draw of ordered) draw(expected.getContext("2d"));
+    for (const draw of inverted) draw(reversed.getContext("2d"));
+    if (front) {
+      for (const canvas of [expected, reversed]) {
+        for (let k = 1; k <= 3; k++) originals.chicken(canvas.getContext("2d"), 116, groundY + 15.4, 7, 0.45, 2 - k * 0.42, t, 0.55);
+      }
+    }
+    Art.drawVillage(scene.getContext("2d"), 160, 90, new Set(KUBE_PARTS), new Set(), t);
+    const pixels = (canvas) => canvas.getContext("2d").getImageData(0, 0, 640, 360).data;
+    const actual = pixels(scene), right = pixels(expected), wrong = pixels(reversed), mask = pixels(villagerMask);
+    let overlaps = 0;
+    for (let i = 0; i < actual.length; i += 4) {
+      if (mask[i + 3] !== 255 || right[i + 3] !== 255 || wrong[i + 3] !== 255) continue;
+      const difference = Math.max(...[0, 1, 2].map((k) => Math.abs(right[i + k] - wrong[i + k])));
+      if (difference < 30) continue;
+      assert([0, 1, 2].every((k) => Math.abs(actual[i + k] - right[i + k]) <= 2), `Incorrect overlap pixel: chicken ${label}, pixel ${i / 4}`);
+      overlaps++;
+    }
+    assert(overlaps > 0, `No real chicken/villager overlap found: ${label}`);
+    crossings.push(`${label}: ${overlaps} overlap pixels`);
+    const caption = document.createElement("h2");
+    caption.textContent = `Chicken ${label}${front ? " of" : ""} the villager (t=${t}s)`;
+    document.body.append(caption, scene);
+  }
+  document.getElementById("result").textContent = `PASS: ${cases} rendered village cases (all milestones, two scene sizes, four animation times); ${crossings.join("; ")}.`;
+} catch (error) {
+  document.getElementById("result").textContent = `FAIL: ${error.message}`;
+  throw error;
+} finally {
+  ({ drawHouse, drawPalisade, drawWell, standingViking, chicken } = originals);
+}
+</script>
